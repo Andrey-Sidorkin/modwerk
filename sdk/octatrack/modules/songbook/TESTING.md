@@ -267,7 +267,9 @@ CHANGE's cursor and chooses it once arranger mode is on, stopped, unless the mus
 - **By hand, the developer's MKI, release base 0.8.5, 14 modules:** a 120 s trial of `47745c2a`, RELOAD: sound, the
   saved tempo; then kept, saved on D02 at 70 BPM, RELOAD: D02, sound, 70 BPM. The same steps on 0.1.0 right after the
   trial: G01, silent but T5.
-- **test:procedure:** not run yet on `47745c2a` (it needs the development twin booted in RAM).
+- **test:procedure, the developer's MKI, 7 December 2026:** steps 1-4 and 6-10 passed on `47745c2a` on the development
+  twin 17abd3e0 booted in RAM over the release base 0.8.5 (D02 Part 1, after a reload of the Part; step 5 not run in that
+  session). Evidence: `~/.cache/modwerk-procedure/songbook-47745c2a`.
 
 | Case | Why this change makes it a risk | How run | Result |
 |---|---|---|---|

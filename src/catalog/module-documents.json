@@ -19162,10 +19162,10 @@
         ]
       },
       "resources": {
-        "recorded": "2026-12-06",
+        "recorded": "2026-12-07",
         "storage": {
           "label": "ColdFire code",
-          "display": "133216 bytes",
+          "display": "133624 bytes",
           "value": null,
           "unit": "see display",
           "method": "static",
@@ -19174,7 +19174,7 @@
         },
         "processing": {
           "label": "ColdFire worst event",
-          "display": "13963370 cycles/event",
+          "display": "14000145 cycles/event",
           "value": null,
           "unit": "see display",
           "method": "emulator",
@@ -19207,8 +19207,8 @@
           "unit": "percent-of-frame",
           "measure": "frame-interrupt",
           "tool": "npm run device:price -- --write",
-          "date": "2026-12-06",
-          "conditions": "the bank, pattern and Part the unit was on, transport stopped (test:procedure); base development twin 17abd3e0 of main (RAM boot over the flashed release base 0.8.5 ddb56b72); 3 readings of 8 s a state. Frame interrupt 38.8 % before, 38.8 % installed and used nowhere; CPU meter 55.9 % before, 56.2 % at rest.",
+          "date": "2026-12-07",
+          "conditions": "the bank, pattern and Part the unit was on, transport stopped (test:procedure); base development twin 17abd3e0 of main over the release base 0.8.5, the developer's MKI, OS 1.40C; 3 readings of 8 s a state. Frame interrupt 59.2 % before, 58.9 % installed and used nowhere; CPU meter 67.8 % before, 68.1 % at rest.",
           "source": "evidence/cpu-price.json"
         }
       },
@@ -19216,7 +19216,7 @@
         "report": "TESTING.md",
         "summary": "Host gate (verify.py, 97 checks, a missing, unreadable or partly written book 1 backup, a file that fails to open once and a reload after it among them; several replaying the unit's event orders and stock's two load jobs); stock's file format for arr09 and up, the list redraw and per-book choice under ot_emu. On the developer's MKI (OS 1.40C): switching books 1-16, per-book choice, the playing refusal, ARR SAVE/RELOAD, FUNC + PLAY clears and their undo, a power cycle and arranger mode after LOAD (build c5027552c, base 0.7.5); LOAD and RELOAD returning to book 2 in arranger mode with book 1 intact, the main screen and PLAY on the returned book (build f068cd608, base 0.7.13, beside USB AUDIO), as the developer reported them; distinct books 1 and 2 kept through a power cycle and through a trial of another build with Undo, each followed by SYNC TO CARD (build b976e98ff, package 37f7e94f, base 0.7.13), as the developer reported them; a LOAD of another project and back, each on its own book and arrangement with the list cursor on it, PLAY and LEFT/RIGHT after it (build 85d544a68, package 81eb7172, base 0.7.13), as the developer reported them.",
         "hardwareStatus": "reported",
-        "evidenceRevision": "f1a2aa02508a7818bf5e680aede116f5a7573dea",
+        "evidenceRevision": "e97ab842778b1c81f2812d558013120693134117",
         "gates": [
           "Worst-case cycles under parameter modulation and maximum load",
           "Exact memory region and maximum-instance totals",
@@ -19241,7 +19241,7 @@
           },
           "moduleVersion": "0.2.0-experimental",
           "sourceSha256": "429c50ad37af25b881eca37d3d9b73a70840b699032e145a17acc60d6362eb24",
-          "imageSha256": "b1f58a8448e9e0f348bb9de5e4d161a75e178d7156203d6a13dddefbb4d50bd5",
+          "imageSha256": "47745c2a9a542eff02f9db6f74533cbb861c13aafe446c1138fb71890f81057c",
           "cycles": [
             {
               "processor": "coldfire",
@@ -19299,11 +19299,11 @@
             "kind": "functional",
             "status": "reported",
             "model": "MKI",
-            "testedOn": "2026-12-06",
+            "testedOn": "2026-12-07",
             "tester": "Andrey-Sidorkin",
-            "sourceRevision": "f1a2aa02508a7818bf5e680aede116f5a7573dea",
-            "imageSha256": "b1f58a8448e9e0f348bb9de5e4d161a75e178d7156203d6a13dddefbb4d50bd5",
-            "summary": "On the developer's Octatrack MKI (OS 1.40C), package b1f58a84 built from f1a2aa02: npm run test:procedure steps 1-4 and 6-10 passed on the development twin 17abd3e0 of main, booted in RAM over the flashed release base 0.8.5 (scripted pass, 90 s soak, cost at rest, put back; the emulator rehearsal ran in ot_emu by hand). By hand on the flashed base 0.8.5 in the developer's set of 14 modules (Arr Rows 0.2.0 and Smart Reload 0.1.0 among them): a rename on book 2, unsaved, then a power cycle keeps book 2 with the new name and book 1 unchanged; LOAD and RELOAD in a setlist start it from song 1; a power cycle on song 3 comes back on song 3; CUE + YES while playing picks the next song as before; stock's name bar keeps no dot after the name (these on package 0aba35d8, the same code but CUE + YES stopped). CUE + YES stopped, a song chosen, CUE released: the setlist starts from that song, and the next song comes in the setlist (on fa7c656b; on 0aba35d8 it came in book mode). Stopped, YES on the next-song row of a long song shows that song from its first row with the play position unchanged (on b1f58a84; on fa7c656b and 3ff79858 it showed the song's end).",
+            "sourceRevision": "e97ab842778b1c81f2812d558013120693134117",
+            "imageSha256": "47745c2a9a542eff02f9db6f74533cbb861c13aafe446c1138fb71890f81057c",
+            "summary": "On the developer's Octatrack MKI (OS 1.40C), package 47745c2a built from e97ab842: npm run test:procedure steps 1-4 and 6-10 passed on the development twin 17abd3e0 of main, booted in RAM over the flashed release base 0.8.5 (scripted pass, 90 s soak, cost at rest, put back; the emulator rehearsal ran in ot_emu by hand). By hand on the flashed base 0.8.5 in the developer's set of 14 modules (Arr Rows 0.2.0 and Smart Reload 0.1.0 among them): a rename on book 2, unsaved, then a power cycle keeps book 2 with the new name and book 1 unchanged; LOAD and RELOAD in a setlist start it from song 1; a power cycle on song 3 comes back on song 3; CUE + YES while playing picks the next song as before; stock's name bar keeps no dot after the name (these on package 0aba35d8, the same code but CUE + YES stopped). CUE + YES stopped, a song chosen, CUE released: the setlist starts from that song, and the next song comes in the setlist (on fa7c656b; on 0aba35d8 it came in book mode). Stopped, YES on the next-song row of a long song shows that song from its first row with the play position unchanged (on b1f58a84; on fa7c656b and 3ff79858 it showed the song's end). Saved on D02 at 70 BPM in pattern mode on book 2, then RELOAD: D02, every track playing, 70 BPM (on 47745c2a; on 0.1.0 and b1f58a84 the return chose book 2's arrangement with the arranger off, and its first row left every track but T5 muted at 60 BPM until a power cycle).",
             "limitations": [
               "Step 11 not done: no png: screenshot of each screen compared with the README, no MAIN and CUE recording over USB (the module plays no sound of its own).",
               "A setlist hand-over where the next song starts on the same pattern the last one ended on was not played on the unit (the developer's sets have none); the host gate covers the reset there.",
