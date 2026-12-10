@@ -1,0 +1,1 @@
+Tools: `npm run device -- do diaglog` says when no build of the running base is kept on this computer, so its freeze and crash addresses stay unnamed, and how to build one. A freeze whose every sample is in `mw_idle` now reads as what it is: the processor was idle and a task waited, rather than code looping. An unnamed base address had been taken for a module's code.
