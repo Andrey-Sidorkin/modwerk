@@ -269,7 +269,8 @@ static void title_follow(const struct as_state *s);
 
 static void load_read(struct as_state *s);
 static int post_write(void);
-static int our_post(struct as_state *s) { int rc = post_write(); if (rc >= 0) s->ours = 1; return rc; }
+static void tm_start(void);
+static int our_post(struct as_state *s) { tm_start(); int rc = post_write(); if (rc >= 0) s->ours = 1; return rc; }
 /* A LOAD of a project other than the one in use: stock's project name still names the last one until the load is over,
  * the load job's record the new one (the developer's MKI, 24 November 2026). */
 static int loading_other(void)
@@ -1301,6 +1302,7 @@ static uint32_t tm_now(void) { return *(const volatile uint32_t *)0xfc07c00cu; }
 static uint32_t tm[7];
 static uint8_t tm_due;
 static uint32_t tb[2];                                    /* stock's bank writer: entered, returned (ev_bank_write/written) */
+static void tm_start(void) { if (!tm_due) { tm[0] = tm_now(); tm[1] = tm[5] = 0; tb[0] = tb[1] = 0; } }
 void as_tm_bank_write(void) { if (tm[0] && !tb[0]) tb[0] = tm_now(); }
 void as_tm_bank_written(void) { if (tb[0] && !tb[1]) tb[1] = tm_now(); }
 int as_writer(uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
@@ -2103,7 +2105,6 @@ int as_key(int code, int pressed)
     }
     s->pending = (int8_t)to;
     s->failed = 0;
-    tm[0] = tm_now();
     int rc = our_post(s);                                    /* stock: -7 no project, else busy or a save pending */
     if (rc < 0) { s->pending = -1; message(rc == -7 ? "NO PROJECT" : "CARD BUSY"); }
     return 1;
@@ -2131,19 +2132,18 @@ void as_tick(void *api)
     if (tm_due >= 2 && ++tm_due >= 120) {             /* two seconds on: after stock's NOW SAFE TO EJECT! */
         tm_due = 0;
         char *t = s->msg;
-        if (!tb[0]) tb[0] = tm[1];
-        if (!tb[1]) tb[1] = tb[0];
-        uint32_t at[6] = { tm[0], tb[0], tb[1], tm[1], tm[5], tm[6] };
-        static const char tag[5] = {'P', 'N', 'J', 'S', 'D'};
-        for (unsigned i = 0; i < 5; ++i) {                 /* in hundredths of a second */
-            unsigned cs = (unsigned)((at[i + 1] - at[i]) / 1320000u);
+        /* K post to writer, S writer, A post to stock's bank writer, N bank writer (0: none) */
+        uint32_t d[4] = { tm[1] - tm[0], tm[5] - tm[1], tb[0] ? tb[0] - tm[0] : 0, tb[1] && tb[0] ? tb[1] - tb[0] : 0 };
+        static const char tag[4] = {'K', 'S', 'A', 'N'};
+        for (unsigned i = 0; i < 4; ++i) {                 /* in hundredths of a second */
+            unsigned cs = (unsigned)(d[i] / 1320000u);
             if (cs > 999u) cs = 999u;
             if (t > s->msg + 18) break;
             *t++ = tag[i];
             if (cs >= 100u) *t++ = (char)('0' + cs / 100u);
             if (cs >= 10u) *t++ = (char)('0' + cs / 10u % 10u);
             *t++ = (char)('0' + cs % 10u);
-            if (i < 4) *t++ = ' ';
+            if (i < 3) *t++ = ' ';
         }
         *t = 0;
         tm[3] = 0; tm[0] = 0; tb[0] = tb[1] = 0;
