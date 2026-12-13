@@ -23,8 +23,8 @@
       "Parallel MIX and soft SAT"
     ],
     "usage": [
-      "On an audio track (T8 as master, or any track), hold FUNC and press FX1 or FX2, turn LEVEL to Bus Comp, press YES.",
-      "Lower THRS until the loud parts are held, set RAT and ATK, then bring the level back with MKUP on the second page.",
+      "On an audio track (T8 as master, or any track), hold FUNC and press FX1 or FX2, turn LEVEL to BUS COMP, press YES.",
+      "Lower THRS until the loud parts are held, bring the level back with MKUP, set ATK and REL; RAT is on the second page.",
       "Raise SCHP so the bass stops pumping; lower MIX for parallel compression."
     ]
   },
@@ -79,15 +79,32 @@
       ]
     },
     {
-      "name": "RAT",
-      "default": 2,
-      "count": 4,
-      "doc": "Ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1",
+      "name": "MKUP",
+      "default": 5,
+      "count": 21,
+      "doc": "Make-up gain after the compressor, -5 to +15 dB",
       "labels": [
-        "1.5",
-        "2",
-        "4",
-        "10"
+        "-5",
+        "-4",
+        "-3",
+        "-2",
+        "-1",
+        "0",
+        "+1",
+        "+2",
+        "+3",
+        "+4",
+        "+5",
+        "+6",
+        "+7",
+        "+8",
+        "+9",
+        "+10",
+        "+11",
+        "+12",
+        "+13",
+        "+14",
+        "+15"
       ]
     },
     {
@@ -120,32 +137,15 @@
       ]
     },
     {
-      "name": "MKUP",
-      "default": 5,
-      "count": 21,
-      "doc": "Make-up gain after the compressor, -5 to +15 dB",
+      "name": "RAT",
+      "default": 2,
+      "count": 4,
+      "doc": "Ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1",
       "labels": [
-        "-5",
-        "-4",
-        "-3",
-        "-2",
-        "-1",
-        "0",
-        "+1",
-        "+2",
-        "+3",
-        "+4",
-        "+5",
-        "+6",
-        "+7",
-        "+8",
-        "+9",
-        "+10",
-        "+11",
-        "+12",
-        "+13",
-        "+14",
-        "+15"
+        "1.5",
+        "2",
+        "4",
+        "10"
       ]
     },
     {
@@ -226,10 +226,10 @@
   },
   "media": [],
   "access": {
-    "location": "Audio track FX1 or FX2 SETUP, effect chooser row Bus Comp",
+    "location": "Audio track FX1 or FX2 SETUP, effect chooser row BUS COMP",
     "steps": [
-      "Select an audio track (T8 when it is the master) and open FX SETUP with FUNC + FX1 or FX2. Turn LEVEL to Bus Comp and press YES.",
-      "Press the FX key for THRS, RAT, ATK and REL. MKUP, SCHP, MIX and SAT are on the second page.",
+      "Select an audio track (T8 when it is the master) and open FX SETUP with FUNC + FX1 or FX2. Turn LEVEL to BUS COMP and press YES.",
+      "Press the FX key for THRS, MKUP, ATK and REL. RAT, SCHP, MIX and SAT are on the second page.",
       "MIX 0 returns to the dry track, or select NONE."
     ],
     "screenshots": []

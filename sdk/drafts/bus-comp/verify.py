@@ -143,7 +143,7 @@ def dsp_host_render():
             cmd += ["-tempo", str(tempo)]
         if pfrac:
             cmd += ["-pword", ",".join(f"0:{K[nm]:x}={((kn[nm] & 0x7f) << 16) | (pfrac << 8):x}"
-                                       for nm in ("THRS", "RAT", "ATK", "REL"))]
+                                       for nm in ("THRS", "MKUP", "ATK", "REL"))]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"dsp_host failed for {kn}:\n{r.stdout}\n{r.stderr}")

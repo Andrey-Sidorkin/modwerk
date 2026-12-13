@@ -106,8 +106,8 @@ proc:
         cmp     x0,a
         tgt     x1,b                    ; 6: AUTO
         move    b1,x:(r7+$c)
-; ---- RAT, slot 1: slope = T[13 + min(idx, 3)] ------------------------------
-        move    x:(r6+$1),a
+; ---- RAT, slot 6 (r6+$c bits 16-23): slope = T[13 + min(idx, 3)] ------------------------------
+        move    x:(r6+$c),a
         and     #>$7f0000,a
         asr     #$10,a,a
         move    #>$3,x0
@@ -155,8 +155,8 @@ proc:
         mpy     x0,y1,a
         add     #>$eabd5a,a
         move    a,x:(r7+$17)
-; ---- MKUP, slot 6 (r6+$c bits 16-23): mk32 - 3/32 ---------------------------
-        move    x:(r6+$c),a
+; ---- MKUP, slot 1: mk32 - 3/32 ---------------------------------------------
+        move    x:(r6+$1),a
         and     #>$7f0000,a
         move    a1,x0
         move    #>$550a97,y1

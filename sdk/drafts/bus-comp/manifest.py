@@ -91,25 +91,25 @@ MODULE = Module(
         fx2_id=0x0a,
         donor_desc=0x400d58b8,     # DARK REV
         abbr=b"BUSC",
-        fullname=b"Bus Comp",
+        fullname=b"BUS COMP",
         build_tag=False,
     ),
 
-    # Page 1: A THRS, B RAT, D ATK, E REL; C and F stay free for the gain-reduction bar.
-    # Page 2: A MKUP, B SCHP, C MIX, D SAT.
+    # Page 1: A THRS, B MKUP, D ATK, E REL; C and F stay free for the gain-reduction bar.
+    # Page 2: A RAT, B SCHP, C MIX, D SAT.
     params=(
         Param(b"THRS", 20, 41, True, W, labels=THRS_LABELS,
               doc="threshold in dB around -12 dBFS at the effect's input (0 = -12 dBFS)"),
-        Param(b"RAT", 2, 4, True, S, labels=("1.5", "2", "4", "10"),
-              doc="ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1"),
+        Param(b"MKUP", 5, 21, True, W, labels=MKUP_LABELS,
+              doc="make-up gain in dB after the compressor"),
         Param(),
         Param(b"ATK", 4, 6, True, W, labels=("0.1", "0.3", "1", "3", "10", "30"),
               doc="attack time in milliseconds"),
         Param(b"REL", 6, 7, True, W, labels=("1/32", "1/16", "1/8", "1/4", "1/2", "1BAR", "AUTO"),
               doc="release: a note at the project tempo, or AUTO (fast after short peaks, slower after long ones)"),
         Param(),
-        Param(b"MKUP", 5, 21, True, W, labels=MKUP_LABELS,
-              doc="make-up gain in dB after the compressor"),
+        Param(b"RAT", 2, 4, True, S, labels=("1.5", "2", "4", "10"),
+              doc="ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1"),
         Param(b"SCHP", 0, 5, True, S, labels=("OFF", "60", "150", "250", "500"),
               doc="detector high-pass in Hz: the bass below it does not push the compressor"),
         Param(b"MIX", 127, 128, True, P,
