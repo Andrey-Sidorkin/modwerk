@@ -52,7 +52,11 @@
 #define PLAYING 0x800065b8u          /* the transport */
 
 /* Stock routines, OS 1.40C. */
-#define POST_WRITE 0x40022cd4u       /* post_write(0): SYNC TO CARD's job; < 0 refused */
+#define CARD_QUEUE 0x460d17ceu       /* the card task's job queue (0x4008484e takes from it) */
+#define QUEUE_POST 0x40000c3cu       /* (queue, record): post a job record */
+#define JOB_RUNNING 0x80000088u      /* 1 while a card job runs: SYNC TO CARD refuses (-3) */
+#define SAVE_PENDING 0x100f847cu     /* a save pending: SYNC TO CARD refuses (-53), job 15 skips */
+#define PROJECT_OPEN 0x400255ecu     /* () -> 0 with no project loaded */
 #define PROJDIR 0x40025230u          /* projdir(0, 0) -> the project directory */
 #define SPRINTF 0x40013a08u
 #define F_OPEN 0x40016864u           /* (fo, path, mode, buffer, size) -> < 0 failed */
@@ -344,7 +348,20 @@ static int copy_file(struct as_state *s) { return host_copy(s->path2, s->path); 
 static int put_data(struct as_state *s, const void *p, unsigned n) { return host_put(s->path, p, n); }
 static int get_data(struct as_state *s, void *p, unsigned n) { return host_get(s->path, p, n); }
 #else
-static int post_write(void) { return ((int (*)(int))POST_WRITE)(0); }
+/* Stock's card job 15 writes the arrangements a mask names, and nothing else: no project file, no bank, no SYNCING
+ * box and no NOW SAFE TO EJECT! (the card task's switch, 0x40084866; case 0x40085a18). Posted to the card queue as
+ * SYNC TO CARD's job is (0x40022cd4), refused for the same reasons: a job running (-3), a save pending (-53), no
+ * project (-7). Its writer call is the module's way in, as SYNC TO CARD's was. */
+static struct { uint8_t type, pad[2], mask; uint32_t start, done; } arr_job;
+static int post_write(void)
+{
+    if (rd32(JOB_RUNNING) == 1u) return -3;
+    if (rd32(SAVE_PENDING)) return -53;
+    if (!((int (*)(void))PROJECT_OPEN)()) return -7;
+    arr_job.type = 15u; arr_job.mask = 0xffu; arr_job.start = 0; arr_job.done = 0;
+    ((void (*)(uint32_t, void *))QUEUE_POST)(CARD_QUEUE, &arr_job);
+    return 1;
+}
 static void post_event(void) { ((void (*)(uint32_t, uint32_t))POST_EVENT)(UI_QUEUE, ARR_EVENT); }
 static const char *projdir(void) { return ((const char *(*)(int, int))PROJDIR)(0, 0); }
 static void clear_arr(unsigned slot) { ((void (*)(int))CLEAR_ARR)((int)slot); }
@@ -1309,7 +1326,8 @@ int as_writer(uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
 {
     struct as_state *s = ready();
     tm[1] = tm_now();
-    if (s->ours) { s->ours = 0; s->hush = 1; }
+    uint8_t ours = s->ours;                               /* job 15 shows no message box: nothing to close */
+    s->ours = 0;
     if (s->new_check) new_resolve(s);                     /* stock's new-project step is done: the slots tell */
     if (s->verify && !s->load_read) book_check(s);
     if (s->check1 && !s->load_read && !s->loading && !s->new_check) book1_check(s);
@@ -1319,7 +1337,8 @@ int as_writer(uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
     }
     int rc = as_writer_(s, a1, a2, a3, a4);
     if (!s->load_read && !s->loading && !s->new_check) dir_keep(s);
-    if (s->hush) s->hush = 1;
+    if (ours) s->hush = 0;
+    else if (s->hush) s->hush = 1;
     return rc;
 }
 static int as_writer_(struct as_state *s, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
