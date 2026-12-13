@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 2,
+  "id": "bus-comp",
+  "key": "BUS COMP",
+  "name": "Bus Comp",
+  "version": "0.1.0-experimental",
+  "category": "effects",
+  "author": {
+    "github": "Andrey-Sidorkin",
+    "credits": [
+      "Andrey-Sidorkin"
+    ]
+  },
+  "nativeManifest": "manifest.py",
+  "presentation": {
+    "label": "BUS COMP",
+    "family": "Dynamics",
+    "summary": "Bus compressor for the master or any track: threshold, ratio, attack, release, a detector high-pass so the bass passes, parallel mix.",
+    "overview": "A stereo-linked feed-forward compressor. Its detector listens through its own high-pass (SCHP), so the kick and bass do not pump the whole mix. Threshold in dB, four ratios, six attack times, four release times and AUTO, make-up gain, soft saturation and a parallel MIX; MIX 0 is an exact passthrough.",
+    "highlights": [
+      "Detector high-pass: the bass passes uncompressed",
+      "Threshold and make-up in dB, AUTO release",
+      "Parallel MIX and soft SAT"
+    ],
+    "usage": [
+      "On an audio track (T8 as master, or any track), hold FUNC and press FX1 or FX2, turn LEVEL to Bus Comp, press YES.",
+      "Lower THRS until the loud parts are held, set RAT and ATK, then bring the level back with MKUP on the second page.",
+      "Raise SCHP so the bass stops pumping; lower MIX for parallel compression."
+    ]
+  },
+  "controls": [
+    {
+      "name": "THRS",
+      "default": 20,
+      "count": 41,
+      "doc": "Threshold, -20 to +20 dB around -12 dBFS at the effect's input (0 = -12 dBFS, about a full-scale sample at AMP VOL 64)",
+      "labels": [
+        "-20",
+        "-19",
+        "-18",
+        "-17",
+        "-16",
+        "-15",
+        "-14",
+        "-13",
+        "-12",
+        "-11",
+        "-10",
+        "-9",
+        "-8",
+        "-7",
+        "-6",
+        "-5",
+        "-4",
+        "-3",
+        "-2",
+        "-1",
+        "0",
+        "+1",
+        "+2",
+        "+3",
+        "+4",
+        "+5",
+        "+6",
+        "+7",
+        "+8",
+        "+9",
+        "+10",
+        "+11",
+        "+12",
+        "+13",
+        "+14",
+        "+15",
+        "+16",
+        "+17",
+        "+18",
+        "+19",
+        "+20"
+      ]
+    },
+    {
+      "name": "RAT",
+      "default": 2,
+      "count": 4,
+      "doc": "Ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1",
+      "labels": [
+        "1.5",
+        "2",
+        "4",
+        "10"
+      ]
+    },
+    {
+      "name": "ATK",
+      "default": 4,
+      "count": 6,
+      "doc": "Attack in milliseconds: 0.1, 0.3, 1, 3, 10 or 30",
+      "labels": [
+        "0.1",
+        "0.3",
+        "1",
+        "3",
+        "10",
+        "30"
+      ]
+    },
+    {
+      "name": "REL",
+      "default": 4,
+      "count": 5,
+      "doc": "Release in seconds: 0.1, 0.3, 0.6, 1.2, or AUTO, which lets go quickly after short peaks and more slowly after long ones",
+      "labels": [
+        "0.1",
+        "0.3",
+        "0.6",
+        "1.2",
+        "AUTO"
+      ]
+    },
+    {
+      "name": "MKUP",
+      "default": 5,
+      "count": 21,
+      "doc": "Make-up gain after the compressor, -5 to +15 dB",
+      "labels": [
+        "-5",
+        "-4",
+        "-3",
+        "-2",
+        "-1",
+        "0",
+        "+1",
+        "+2",
+        "+3",
+        "+4",
+        "+5",
+        "+6",
+        "+7",
+        "+8",
+        "+9",
+        "+10",
+        "+11",
+        "+12",
+        "+13",
+        "+14",
+        "+15"
+      ]
+    },
+    {
+      "name": "SCHP",
+      "default": 0,
+      "count": 5,
+      "doc": "Detector high-pass in Hz (OFF, 60, 150, 250, 500): the bass below it does not push the compressor, but still passes through",
+      "labels": [
+        "OFF",
+        "60",
+        "150",
+        "250",
+        "500"
+      ]
+    },
+    {
+      "name": "MIX",
+      "default": 127,
+      "count": 128,
+      "doc": "Parallel mix: 0 = the dry track exactly, 127 = the compressed track only",
+      "labels": null
+    },
+    {
+      "name": "SAT",
+      "default": 0,
+      "count": 128,
+      "doc": "Soft saturation after the compressor; 0 = off",
+      "labels": null
+    }
+  ],
+  "compatibility": {
+    "firmware": "1.40C",
+    "location": "FX1 / FX2",
+    "conflicts": [],
+    "uiClaims": [],
+    "limitations": [
+      "A draft: rendered and measured offline (verify.py); not yet run on a unit.",
+      "The gain-reduction meter is not drawn yet: the base has no way for an effect to show a DSP value. Page 1's right-hand column is kept free for it."
+    ],
+    "effectId": 10
+  },
+  "resources": {
+    "recorded": "Not measured",
+    "storage": {
+      "label": "Storage",
+      "display": "Not measured",
+      "value": null,
+      "unit": "unknown",
+      "method": "unmeasured",
+      "conditions": "No measurements exist yet. Add exact conditions and source evidence when available.",
+      "source": "TESTING.md"
+    },
+    "processing": {
+      "label": "CPU / DSP load",
+      "display": "Not measured",
+      "value": null,
+      "unit": "unknown",
+      "method": "unmeasured",
+      "conditions": "No measurements exist yet. Add exact conditions and source evidence when available.",
+      "source": "TESTING.md"
+    }
+  },
+  "tests": {
+    "report": "TESTING.md",
+    "summary": "No tests have been run. Add tests.qualification with worst-case cycles, exact memory and attributed owner-reviewed hardware evidence before submitting. This scaffold cannot pass publication checks.",
+    "hardwareStatus": "untested",
+    "evidenceRevision": "b8deefc88b2c3e5f3c6158e364eb741df1924e1d",
+    "gates": [
+      "Worst-case cycles under parameter modulation and maximum load",
+      "Exact memory region and maximum-instance totals",
+      "Owner-reviewed real-hardware evidence with actual coverage and limitations"
+    ]
+  },
+  "license": {
+    "spdx": "MIT",
+    "file": "LICENSE",
+    "declaration": "Original code by Andrey-Sidorkin under the MIT licence in LICENSE. No Elektron firmware, routines or tables, and no code from any other compressor."
+  },
+  "media": [],
+  "access": {
+    "location": "Audio track FX1 or FX2 SETUP, effect chooser row Bus Comp",
+    "steps": [
+      "Select an audio track (T8 when it is the master) and open FX SETUP with FUNC + FX1 or FX2. Turn LEVEL to Bus Comp and press YES.",
+      "Press the FX key for THRS, RAT, ATK and REL. MKUP, SCHP, MIX and SAT are on the second page.",
+      "MIX 0 returns to the dry track, or select NONE."
+    ],
+    "screenshots": []
+  }
+}
