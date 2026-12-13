@@ -7,8 +7,8 @@ state in its own r7 block ($00..$3f), cleared by init.
 
 Signal path (engine.asm has the detail):
   detector   d = (L + R) / 2 -> SCHP high-pass (2nd order, OFF = exact) -> |.|
-             -> peak follower with ATK / REL (REL AUTO adds a slow follower; REL 1/16, 1/8
-             and 1/4 follow the project tempo, read every block, never a clock of its own)
+             -> peak follower with ATK / REL (REL AUTO adds a slow follower; the note values
+             follow the project tempo, read every block, never a clock of its own)
   per block  level in log2 -> over the threshold x (1 - 1/RAT) -> gain reduction,
              plus MKUP -> linear gain, ramped over the next block
   per sample out = dry + MIX x (soft-saturated(x * gain) - dry); SAT 0 = no saturation
@@ -27,8 +27,7 @@ from remix.schema import (Category, Proof, BusRole, DspSection, Formatter, Gate,
 
 FS = 44100.0
 ATK_MS = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0)
-REL_S = (0.1, 0.3, 0.6, 1.2)
-REL_NOTES = (0.25, 0.5, 1.0)                 # 1/16, 1/8, 1/4 note, in beats
+REL_NOTES = (0.125, 0.25, 0.5, 1.0, 2.0, 4.0)  # 1/32, 1/16, 1/8, 1/4, 1/2 note and a bar, in beats
 AUTO_FAST_S = 0.08                           # AUTO's fast follower
 RATIOS = (1.5, 2.0, 4.0, 10.0)
 SCHP_HZ = (None, 60.0, 150.0, 250.0, 500.0)
@@ -56,23 +55,22 @@ def highpass(f):
 
 def note_factor(beats):
     """A note's release follower: time constant a third of the note, so it has let go by the next one.
-    The coefficient is 1 / (tau fs) = tempo24 x this x 2 (tempo24 = 24 x BPM; tau fs >= 735, so 1/x
-    is within 0.07 % of 1 - exp(-1/x)); halved so it is a fraction."""
-    return 3 * (1 << 23) / (1440 * beats * FS) / 2
+    The coefficient is 1 / (tau fs) = tempo24 x this x 4 (tempo24 = 24 x BPM; tau fs >= 367, so 1/x
+    is within 0.14 % of 1 - exp(-1/x)); quartered so it is a fraction."""
+    return 3 * (1 << 23) / (1440 * beats * FS) / 4
 
 
-REL_BASE, RAT_BASE, SCHP_BASE = 6, 14, 18
-LOG_BASE = SCHP_BASE + 5 * len(SCHP_HZ)      # 43
-EXP_BASE = LOG_BASE + 33                     # 76
+REL_BASE, RAT_BASE, SCHP_BASE = 6, 13, 17
+LOG_BASE = SCHP_BASE + 5 * len(SCHP_HZ)      # 42
+EXP_BASE = LOG_BASE + 33                     # 75
 TABLE = tuple(
     [q23(onepole(t / 1000)) for t in ATK_MS]                       # 0..5   ATK
-    + [q23(onepole(t)) for t in REL_S]                             # 6..9   REL times
-    + [q23(note_factor(b)) for b in REL_NOTES]                        # 10..12 REL notes (x tempo24 x 2)
-    + [q23(onepole(AUTO_FAST_S))]                                  # 13     REL AUTO, fast follower
-    + [q23(1 - 1 / r) for r in RATIOS]                             # 14..17 RAT slope
-    + [q23(c) for f in SCHP_HZ for c in highpass(f)]               # 18..42 SCHP biquads
-    + [q23(math.log2(0.5 + i / 64) / 32) for i in range(33)]       # 43..75 log2(m)/32, m in [0.5, 1]
-    + [q23(2 ** (i / 32 - 1)) for i in range(33)]                  # 76..108 2^(f - 1), f in [0, 1]
+    + [q23(note_factor(b)) for b in REL_NOTES]                     # 6..11  REL notes (x tempo24 x 4)
+    + [q23(onepole(AUTO_FAST_S))]                                  # 12     REL AUTO, fast follower
+    + [q23(1 - 1 / r) for r in RATIOS]                             # 13..16 RAT slope
+    + [q23(c) for f in SCHP_HZ for c in highpass(f)]               # 17..41 SCHP biquads
+    + [q23(math.log2(0.5 + i / 64) / 32) for i in range(33)]       # 42..74 log2(m)/32, m in [0.5, 1]
+    + [q23(2 ** (i / 32 - 1)) for i in range(33)]                  # 75..107 2^(f - 1), f in [0, 1]
 )
 assert len(TABLE) == EXP_BASE + 33
 
@@ -107,8 +105,8 @@ MODULE = Module(
         Param(),
         Param(b"ATK", 4, 6, True, W, labels=("0.1", "0.3", "1", "3", "10", "30"),
               doc="attack time in milliseconds"),
-        Param(b"REL", 7, 8, True, W, labels=("0.1", "0.3", "0.6", "1.2", "1/16", "1/8", "1/4", "AUTO"),
-              doc="release: seconds, a note at the project tempo, or AUTO (fast after short peaks, slower after long ones)"),
+        Param(b"REL", 6, 7, True, W, labels=("1/32", "1/16", "1/8", "1/4", "1/2", "1BAR", "AUTO"),
+              doc="release: a note at the project tempo, or AUTO (fast after short peaks, slower after long ones)"),
         Param(),
         Param(b"MKUP", 5, 21, True, W, labels=MKUP_LABELS,
               doc="make-up gain in dB after the compressor"),
@@ -135,5 +133,5 @@ MODULE = Module(
 
     gates=(Gate("modules/bus-comp/verify.py", remix_arg=False),),
     # Dearest: AUTO release (the slow follower), a detector filter, saturation on, parallel mix.
-    dear={"THRS": 0, "RAT": 3, "ATK": 0, "REL": 7, "MKUP": 20, "SCHP": 4, "MIX": 64, "SAT": 127},
+    dear={"THRS": 0, "RAT": 3, "ATK": 0, "REL": 6, "MKUP": 20, "SCHP": 4, "MIX": 64, "SAT": 127},
 )

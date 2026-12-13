@@ -12,9 +12,9 @@ Gates:
   THRS +20     -> no gain reduction at 0 dBFS
   SCHP         -> a 40 Hz tone pushes the compressor at most a third as hard with SCHP 150 as with OFF
   attack       -> ATK 0.1 ms reaches half its gain reduction sooner than 30 ms, and 30 ms within 5..60 ms
-  release      -> REL 0.1 s recovers faster than 1.2 s; AUTO recovers faster after a short burst
-                  than after a long one; 1/16, 1/8 and 1/4 follow the tempo word (twice as long at
-                  60 BPM as at 120) and let go within the note
+  release      -> AUTO recovers faster after a short burst than after a long one; the notes
+                  (1/32 .. a bar) follow the tempo word (twice as long at 60 BPM as at 120) and let
+                  go within their length
   saturation   -> SAT 0 adds no distortion below the threshold; SAT 127 adds some when driven
   LFO words    -> page-1 words with a dirty low byte (an LFO's) render the same as clean ones
   split blocks -> a 15 + 1 frame split still compresses the same, within 0.2 dB
@@ -39,7 +39,7 @@ MOD = run_path(str(HERE / "manifest.py"))["MODULE"]
 FRAMES = 16
 ORG, TABLE_AT = 0x2000, 0x3000
 FS = 44100
-DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 7, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0}
+DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 6, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0}
 FAILS = []
 
 
@@ -179,7 +179,7 @@ def main():
     print("state seeds:")
     rng = np.random.default_rng(7)
     x = np.array(q23(0.5 * np.sin(2 * np.pi * 220 * np.arange(8192) / FS) * (rng.random(8192) > 0.3)))
-    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=7, MKUP=20, SCHP=4, MIX=64, SAT=127)):
+    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=6, MKUP=20, SCHP=4, MIX=64, SAT=127)):
         ref = render(x, x[::-1].copy(), kn)
         for seed in (0x5a17c3, 0x93e04b):
             out = render(x, x[::-1].copy(), kn, seed=seed)
@@ -196,10 +196,10 @@ def main():
     L, R = render(x, y, knobs(THRS=0, RAT=3, MIX=0, SAT=127, MKUP=20))
     check("MIX 0: the dry signal exactly, compressing", np.array_equal(L, x[:len(L)]) and np.array_equal(R, y[:len(R)]))
 
-    print("static curve (THRS 0 = -12 dBFS, RAT 4, MKUP 0, REL 0.3 s):")
+    print("static curve (THRS 0 = -12 dBFS, RAT 4, MKUP 0, REL a bar at 120 BPM):")
     worst = 0.0
     for lev in (-36, -24, -18, -12, -6, -3, 0):
-        g, lr = gr_db(render, lev, knobs(REL=1))
+        g, lr = gr_db(render, lev, knobs(REL=5))
         want = max(0.0, lev + 12) * 0.75
         worst = max(worst, abs(g - want))
         print(f"    {lev:+4d} dBFS: gain reduction {g:5.2f} dB, wanted {want:5.2f}")
@@ -207,25 +207,25 @@ def main():
 
     print("ratios (0 dBFS, 12 dB over):")
     for i, r in enumerate((1.5, 2, 4, 10)):
-        g, _ = gr_db(render, 0, knobs(RAT=i, REL=1))
+        g, _ = gr_db(render, 0, knobs(RAT=i, REL=5))
         want = 12 * (1 - 1 / r)
         check(f"RAT {r}: {want:.1f} dB", abs(g - want) <= 0.7, f"{g:.2f} dB")
 
     print("make-up and threshold:")
     for j, want in ((15, 10.0), (0, -5.0), (20, 15.0)):
-        g, _ = gr_db(render, -30, knobs(MKUP=j, REL=1))
+        g, _ = gr_db(render, -30, knobs(MKUP=j, REL=5))
         check(f"MKUP {want:+.0f} dB below the threshold", abs(-g - want) <= 0.3, f"{-g:.2f} dB")
-    g, _ = gr_db(render, 0, knobs(THRS=40, REL=1))
+    g, _ = gr_db(render, 0, knobs(THRS=40, REL=5))
     check("THRS +20: no gain reduction at 0 dBFS", abs(g) <= 0.1, f"{g:.2f} dB")
     g, lr = gr_db(render, -3, knobs(RAT=3))
     check("left and right get the same gain", abs(lr) <= 0.05, f"{lr:.3f} dB")
 
     print("SCHP (40 Hz at -3 dBFS):")
-    off, _ = gr_db(render, -3, knobs(REL=1), f=40.0)
-    hp, _ = gr_db(render, -3, knobs(REL=1, SCHP=2), f=40.0)
+    off, _ = gr_db(render, -3, knobs(REL=5), f=40.0)
+    hp, _ = gr_db(render, -3, knobs(REL=5, SCHP=2), f=40.0)
     check("SCHP 150 pushes at most a third as hard as OFF", hp <= off / 3, f"OFF {off:.2f} dB, 150 Hz {hp:.2f} dB")
-    hi, _ = gr_db(render, -3, knobs(REL=1, SCHP=2), f=2000.0)
-    ref, _ = gr_db(render, -3, knobs(REL=1), f=2000.0)
+    hi, _ = gr_db(render, -3, knobs(REL=5, SCHP=2), f=2000.0)
+    ref, _ = gr_db(render, -3, knobs(REL=5), f=2000.0)
     check("SCHP 150 leaves 2 kHz compression alone", abs(hi - ref) <= 0.5, f"{ref:.2f} vs {hi:.2f} dB")
 
     print("attack (a step from -40 to -3 dBFS, 1 kHz):")
@@ -235,7 +235,7 @@ def main():
     x = np.array(q23(sig))
     times = {}
     for i, ms in ((0, 0.1), (5, 30.0)):
-        L, _ = render(x, x, knobs(ATK=i, REL=1, RAT=3))
+        L, _ = render(x, x, knobs(ATK=i, REL=2, RAT=3))
         c, hop = gr_curve(L, x)
         after = c[(n // 4) // hop:]
         final = float(np.median(after[-50:]))
@@ -257,17 +257,19 @@ def main():
         idx = np.nonzero(tail <= 1.0)[0]
         return (idx[0] if len(idx) else len(tail)) * hop / FS * 1000
 
-    r01, r12 = recovery(knobs(REL=0, RAT=3), FS // 2), recovery(knobs(REL=3, RAT=3), FS // 2)
-    check("REL 0.1 s recovers faster than 1.2 s", r01 < r12, f"{r01:.0f} vs {r12:.0f} ms to within 1 dB")
-    short, long_ = recovery(knobs(REL=7, RAT=3), FS // 20), recovery(knobs(REL=7, RAT=3), FS * 2)
+    short, long_ = recovery(knobs(REL=6, RAT=3), FS // 20), recovery(knobs(REL=6, RAT=3), FS * 2)
     check("AUTO: faster after a 50 ms burst than after 2 s", short < long_, f"{short:.0f} vs {long_:.0f} ms")
-    notes = {(i, bpm): recovery(knobs(REL=i, RAT=3), FS // 2, tempo=bpm) for i in (4, 5, 6) for bpm in (60, 120)}
-    print("    notes: " + ", ".join(f"{('1/16', '1/8', '1/4')[i - 4]} at {bpm} BPM {t:.0f} ms" for (i, bpm), t in notes.items()))
-    check("REL 1/16 < 1/8 < 1/4 at 120 BPM", notes[(4, 120)] < notes[(5, 120)] < notes[(6, 120)])
-    r = notes[(5, 60)] / notes[(5, 120)]
+    names = ("1/32", "1/16", "1/8", "1/4", "1/2", "1BAR")
+    notes = {(i, bpm): recovery(knobs(REL=i, RAT=3), FS // 2, tempo=bpm) for i in range(6) for bpm in (60, 120)}
+    print("    " + ", ".join(f"{names[i]} at {bpm} BPM {t:.0f} ms" for (i, bpm), t in notes.items()))
+    at120 = [notes[(i, 120)] for i in range(6)]
+    check("REL 1/32 < 1/16 < ... < a bar at 120 BPM", all(a < b for a, b in zip(at120, at120[1:])))
+    r = notes[(2, 60)] / notes[(2, 120)]
     check("REL 1/8 takes twice as long at 60 BPM as at 120", 1.7 <= r <= 2.3, f"x{r:.2f}")
-    check("REL 1/8 at 120 BPM lets go within the note (250 ms)", notes[(5, 120)] <= 250, f"{notes[(5, 120)]:.0f} ms")
-    check("no tempo word reads as 120 BPM", recovery(knobs(REL=5, RAT=3), FS // 2) == notes[(5, 120)])
+    check("each note lets go within its length at 120 BPM",
+          all(notes[(i, 120)] <= 1000 * 0.5 * 4 * b for i, b in enumerate((0.125 / 4, 0.25 / 4, 0.5 / 4, 1 / 4, 2 / 4, 1))),
+          ", ".join(f"{t:.0f}" for t in at120) + " ms")
+    check("no tempo word reads as 120 BPM", recovery(knobs(REL=2, RAT=3), FS // 2) == notes[(2, 120)])
 
     print("saturation:")
 

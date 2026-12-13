@@ -19,7 +19,7 @@
     "overview": "A stereo-linked feed-forward compressor. Its detector listens through its own high-pass (SCHP), so the kick and bass do not pump the whole mix. Threshold in dB, four ratios, six attack times, four release times and AUTO, make-up gain, soft saturation and a parallel MIX; MIX 0 is an exact passthrough.",
     "highlights": [
       "Detector high-pass: the bass passes uncompressed",
-      "Threshold and make-up in dB; release in seconds, in notes at the tempo, or AUTO",
+      "Threshold and make-up in dB; release in notes at the tempo, or AUTO",
       "Parallel MIX and soft SAT"
     ],
     "usage": [
@@ -106,17 +106,16 @@
     },
     {
       "name": "REL",
-      "default": 7,
-      "count": 8,
-      "doc": "Release: 0.1, 0.3, 0.6 or 1.2 s; 1/16, 1/8 or 1/4 note at the project tempo, so it lets go in time with the music; or AUTO, which lets go quickly after short peaks and more slowly after long ones",
+      "default": 6,
+      "count": 7,
+      "doc": "Release as a note at the project tempo (1/32, 1/16, 1/8, 1/4, 1/2 or a bar), so the compressor lets go in time with the music; or AUTO, which lets go quickly after short peaks and more slowly after long ones",
       "labels": [
-        "0.1",
-        "0.3",
-        "0.6",
-        "1.2",
+        "1/32",
         "1/16",
         "1/8",
         "1/4",
+        "1/2",
+        "1BAR",
         "AUTO"
       ]
     },
