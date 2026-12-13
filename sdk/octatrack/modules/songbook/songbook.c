@@ -352,13 +352,17 @@ static int get_data(struct as_state *s, void *p, unsigned n) { return host_get(s
  * box and no NOW SAFE TO EJECT! (the card task's switch, 0x40084866; case 0x40085a18). Posted to the card queue as
  * SYNC TO CARD's job is (0x40022cd4), refused for the same reasons: a job running (-3), a save pending (-53), no
  * project (-7). Its writer call is the module's way in, as SYNC TO CARD's was. */
-static struct { uint8_t type, pad[2], mask; uint32_t start, done; } arr_job;
+/* The record: type, mask at +3, then UI callbacks stock posts with the job's status: +4 at its start, +8 at its end,
+ * +12 for each file the writer finishes (the dispatcher's progress closure, 0x40084270). Each is skipped when 0; the
+ * last one unset crashed the unit on the first writer call with a file to write (MKII, 13 Dec 2026: address error at
+ * 0x40062474). The rest of the record stays 0. */
+static struct { uint8_t type, pad[2], mask; uint32_t start, done, progress, spare[4]; } arr_job;
 static int post_write(void)
 {
     if (rd32(JOB_RUNNING) == 1u) return -3;
     if (rd32(SAVE_PENDING)) return -53;
     if (!((int (*)(void))PROJECT_OPEN)()) return -7;
-    arr_job.type = 15u; arr_job.mask = 0xffu; arr_job.start = 0; arr_job.done = 0;
+    arr_job.type = 15u; arr_job.mask = 0xffu; arr_job.start = arr_job.done = arr_job.progress = 0;
     ((void (*)(uint32_t, void *))QUEUE_POST)(CARD_QUEUE, &arr_job);
     return 1;
 }

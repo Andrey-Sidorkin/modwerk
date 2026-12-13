@@ -2627,8 +2627,9 @@ our_post:
 	moveq #1,%d2
 	pea arr_job
 	move.l #1175263182,-(%sp)
-	clr.l arr_job+4
+	clr.l arr_job+12
 	clr.l arr_job+8
+	clr.l arr_job+4
 	move.b %d0,arr_job
 	move.b %d1,arr_job+3
 	jsr 1073744956
@@ -12230,7 +12231,7 @@ as_own_ok:
 as_own_names:
 	.zero	34
 	.local	arr_job
-	.comm	arr_job,12,2
+	.comm	arr_job,32,2
 	.data
 	.align	2
 	.type	st_at, @object
