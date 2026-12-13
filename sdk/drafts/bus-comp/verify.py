@@ -290,6 +290,13 @@ def main():
     check("SAT 127 adds distortion when driven", thd(L1) > 2 * thd(L0) and thd(L1) > 0.01,
           f"{100 * thd(L0):.3f} % -> {100 * thd(L1):.3f} %")
 
+    x = np.array(q23(tone(-12, FS)))
+    for sat in (64, 127):
+        L, _ = render(x, x, knobs(THRS=40, SAT=sat))
+        print(f"    SAT {sat} at -12 dBFS: THD {100 * thd(L):.2f} %, level {db(peak(L)) - db(peak(x)):+.2f} dB")
+    L, _ = render(x, x, knobs(THRS=40, SAT=64))
+    check("SAT 64 is audible at -12 dBFS (THD over 1 %)", thd(L) > 0.01, f"{100 * thd(L):.2f} %")
+
     print("LFO words and split blocks:")
     x = np.array(q23(tone(-3, 16384)))
     kn = knobs(THRS=10, RAT=3, ATK=2, REL=2)

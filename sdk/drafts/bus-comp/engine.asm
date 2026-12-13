@@ -11,7 +11,8 @@
 ;   hp   = SCHP biquad(d)  (direct form I, coefficients /4; OFF is an exact wire)
 ;   e   += (|hp| - e) * (rising ? KATK : KREL)          the peak follower
 ;   G, M, S ramp towards their per-block targets (no block-rate steps)
-;   y    = clip(x * G * 8);  w = y - S * y^3            gain, then soft saturation
+;   y    = clip(x * G * 8);  z = clip(4 y)              gain, then +12 dB into the saturator
+;   w    = y + S ((z - z^3/3) / 4 - y)                   SAT blends the driven branch in
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
 ; Per block:
 ;   es  += (e - es) * (rising ? 0.25 s : 1.6 s)          AUTO's slow follower
@@ -283,13 +284,13 @@ proc:
         sub     x0,a
         asr     #$4,a,a
         move    a,x:(r7+$10)
-; SAT, slot 9 (r6+$d bits 8-15): S = w / 3
+; SAT, slot 9 (r6+$d bits 8-15): S = w + w/128, the driven branch's share
         move    x:(r6+$d),a
         and     #>$7f00,a
         asl     #$8,a,a
         move    a1,x0
-        move    #>$2aaaab,y1
-        mpy     x0,y1,a
+        asr     #$7,a,a
+        add     x0,a
         move    x:(r7+$11),x0
         sub     x0,a
         asr     #$4,a,a
@@ -356,15 +357,25 @@ proc:
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a
-        move    a,x0                    ; y = clip(x G)
-        mpy     x0,x0,b
-        move    b,y1
-        mpy     x0,y1,b                 ; y^3
-        move    b,y1
-        move    x:(r7+$11),y0
-        mpy     y1,y0,b                 ; S y^3
+        move    a,y1                    ; y = clip(x G)
+        asl     #$2,a,a
+        move    a,x0                    ; z = clip(4 x G): +12 dB into the saturator
+        mpy     x0,x0,b                 ; z^2
+        move    b,y0
+        mpy     y0,x0,b                 ; z^3
+        move    b,y0
+        move    #>$2aaaab,x1
+        mpy     x1,y0,b                 ; z^3 / 3
         move    x0,a
-        sub     b,a                     ; wet
+        sub     b,a                     ; z - z^3/3, at most 2/3
+        asr     #$2,a,a                 ; back down 12 dB: unity for small signals
+        sub     y1,a
+        asr     #$1,a,a
+        move    a,x1                    ; (driven - y) / 2
+        move    x:(r7+$11),y0
+        mpy     x1,y0,a
+        asl     #$1,a,a
+        add     y1,a                    ; wet = y + S (driven - y)
         move    x:(r0),b                ; dry
         sub     b,a
         asr     #$1,a,a
@@ -379,16 +390,26 @@ proc:
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a
-        move    a,x0
-        mpy     x0,x0,b
-        move    b,y1
-        mpy     x0,y1,b
-        move    b,y1
-        move    x:(r7+$11),y0
-        mpy     y1,y0,b
+        move    a,y1                    ; y = clip(x G)
+        asl     #$2,a,a
+        move    a,x0                    ; z = clip(4 x G): +12 dB into the saturator
+        mpy     x0,x0,b                 ; z^2
+        move    b,y0
+        mpy     y0,x0,b                 ; z^3
+        move    b,y0
+        move    #>$2aaaab,x1
+        mpy     x1,y0,b                 ; z^3 / 3
         move    x0,a
-        sub     b,a
-        move    x:(r0+n0),b
+        sub     b,a                     ; z - z^3/3, at most 2/3
+        asr     #$2,a,a                 ; back down 12 dB: unity for small signals
+        sub     y1,a
+        asr     #$1,a,a
+        move    a,x1                    ; (driven - y) / 2
+        move    x:(r7+$11),y0
+        mpy     x1,y0,a
+        asl     #$1,a,a
+        add     y1,a                    ; wet = y + S (driven - y)
+        move    x:(r0+n0),b                ; dry
         sub     b,a
         asr     #$1,a,a
         move    a,y1
