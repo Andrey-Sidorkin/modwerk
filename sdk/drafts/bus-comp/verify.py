@@ -13,7 +13,8 @@ Gates:
   SCHP         -> a 40 Hz tone pushes the compressor at most a third as hard with SCHP 150 as with OFF
   attack       -> ATK 0.1 ms reaches half its gain reduction sooner than 30 ms, and 30 ms within 5..60 ms
   release      -> REL 0.1 s recovers faster than 1.2 s; AUTO recovers faster after a short burst
-                  than after a long one
+                  than after a long one; 1/16, 1/8 and 1/4 follow the tempo word (twice as long at
+                  60 BPM as at 120) and let go within the note
   saturation   -> SAT 0 adds no distortion below the threshold; SAT 127 adds some when driven
   LFO words    -> page-1 words with a dirty low byte (an LFO's) render the same as clean ones
   split blocks -> a 15 + 1 frame split still compresses the same, within 0.2 dB
@@ -38,7 +39,7 @@ MOD = run_path(str(HERE / "manifest.py"))["MODULE"]
 FRAMES = 16
 ORG, TABLE_AT = 0x2000, 0x3000
 FS = 44100
-DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 4, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0}
+DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 7, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0}
 FAILS = []
 
 
@@ -123,7 +124,7 @@ def dsp_host_render():
     print(f"assembled {len(words)} words, table {len(MOD.dsp.ptable)}; "
           f"init P:{syms['init']:04x} proc P:{syms['proc']:04x}")
 
-    def render(L, R, kn, split=0, pfrac=0, seed=None):
+    def render(L, R, kn, split=0, pfrac=0, seed=None, tempo=None):
         n = len(L) - len(L) % FRAMES
         src, out = work / "in.raw", work / "out.raw"
         inter = np.empty(2 * n, dtype="<i4")
@@ -138,6 +139,8 @@ def dsp_host_render():
                "-in", str(src), "-out", str(out), "-params", ",".join(str(v) for v in pv)]
         if split:
             cmd += ["-split", str(split)]
+        if tempo:
+            cmd += ["-tempo", str(tempo)]
         if pfrac:
             cmd += ["-pword", ",".join(f"0:{K[nm]:x}={((kn[nm] & 0x7f) << 16) | (pfrac << 8):x}"
                                        for nm in ("THRS", "RAT", "ATK", "REL"))]
@@ -176,7 +179,7 @@ def main():
     print("state seeds:")
     rng = np.random.default_rng(7)
     x = np.array(q23(0.5 * np.sin(2 * np.pi * 220 * np.arange(8192) / FS) * (rng.random(8192) > 0.3)))
-    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=4, MKUP=20, SCHP=4, MIX=64, SAT=127)):
+    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=7, MKUP=20, SCHP=4, MIX=64, SAT=127)):
         ref = render(x, x[::-1].copy(), kn)
         for seed in (0x5a17c3, 0x93e04b):
             out = render(x, x[::-1].copy(), kn, seed=seed)
@@ -243,12 +246,12 @@ def main():
 
     print("release (a burst at -3 dBFS, then -30 dBFS, 1 kHz):")
 
-    def recovery(kn, burst):
+    def recovery(kn, burst, tempo=None):
         m = burst + FS * 3
         s = tone(-3, m)
         s[burst:] *= 10 ** (-27 / 20)
         x = np.array(q23(s))
-        L, _ = render(x, x, kn)
+        L, _ = render(x, x, kn, tempo=tempo)
         c, hop = gr_curve(L, x)
         tail = c[burst // hop + 2:]
         idx = np.nonzero(tail <= 1.0)[0]
@@ -256,8 +259,15 @@ def main():
 
     r01, r12 = recovery(knobs(REL=0, RAT=3), FS // 2), recovery(knobs(REL=3, RAT=3), FS // 2)
     check("REL 0.1 s recovers faster than 1.2 s", r01 < r12, f"{r01:.0f} vs {r12:.0f} ms to within 1 dB")
-    short, long_ = recovery(knobs(REL=4, RAT=3), FS // 20), recovery(knobs(REL=4, RAT=3), FS * 2)
+    short, long_ = recovery(knobs(REL=7, RAT=3), FS // 20), recovery(knobs(REL=7, RAT=3), FS * 2)
     check("AUTO: faster after a 50 ms burst than after 2 s", short < long_, f"{short:.0f} vs {long_:.0f} ms")
+    notes = {(i, bpm): recovery(knobs(REL=i, RAT=3), FS // 2, tempo=bpm) for i in (4, 5, 6) for bpm in (60, 120)}
+    print("    notes: " + ", ".join(f"{('1/16', '1/8', '1/4')[i - 4]} at {bpm} BPM {t:.0f} ms" for (i, bpm), t in notes.items()))
+    check("REL 1/16 < 1/8 < 1/4 at 120 BPM", notes[(4, 120)] < notes[(5, 120)] < notes[(6, 120)])
+    r = notes[(5, 60)] / notes[(5, 120)]
+    check("REL 1/8 takes twice as long at 60 BPM as at 120", 1.7 <= r <= 2.3, f"x{r:.2f}")
+    check("REL 1/8 at 120 BPM lets go within the note (250 ms)", notes[(5, 120)] <= 250, f"{notes[(5, 120)]:.0f} ms")
+    check("no tempo word reads as 120 BPM", recovery(knobs(REL=5, RAT=3), FS // 2) == notes[(5, 120)])
 
     print("saturation:")
 

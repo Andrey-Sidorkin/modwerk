@@ -15,6 +15,7 @@
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
 ; Per block:
 ;   es  += (e - es) * (rising ? 0.25 s : 1.6 s)          AUTO's slow follower
+;   KREL = REL's coefficient; for a note, tempo24 x its factor x 2
 ;   lev  = REL AUTO ? max(e, es / sqrt 2) : e
 ;   L32  = log2(lev) / 32                                clb, normf, table
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
@@ -29,7 +30,7 @@
 ;   $0b KATK     $0c KREL
 ;   $0d G (run)  $0e dG       $0f M (run) $10 dM   $11 S (run) $12 dS
 ;   $13 gr32 (the gain reduction, >= 0, for a meter)
-;   $14 REL index (4 = AUTO)  $15 slope  $16 scratch count
+;   $14 REL index (7 = AUTO)  $15 slope  $16 scratch count
 ;   $17 thr32    $18 mk32 - 3/32
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
@@ -67,11 +68,13 @@ proc:
         nop
         move    p:(r5),x0
         move    x0,x:(r7+$b)
-; ---- REL, slot 4: KREL = T[6 + min(idx, 4)]; 4 is AUTO ----------------------
+; ---- REL, slot 4: T[6 + min(idx, 7)]. 0..3 seconds and 7 AUTO are the
+; coefficient; 4..6 (1/16, 1/8, 1/4 note) a factor: coefficient = tempo24 x
+; factor x 2, read from the project tempo every block (no clock of our own).
         move    x:(r6+$4),a
         and     #>$7f0000,a
         asr     #$10,a,a
-        move    #>$4,x0
+        move    #>$7,x0
         cmp     x0,a
         tgt     x0,a
         move    a1,x:(r7+$14)
@@ -81,16 +84,39 @@ proc:
         nop
         move    (r5)+n5
         nop
-        move    p:(r5),x0
-        move    x0,x:(r7+$c)
-; ---- RAT, slot 1: slope = T[11 + min(idx, 3)] ------------------------------
+        move    p:(r5),x1               ; the coefficient, or the note's factor
+; tempo24, clean: none or under 30 BPM is 120, over 300 is 300
+        move    x:(r6+$13),b
+        asr     #$8,b,b
+        move    b1,x0
+        move    x0,b
+        move    #>$2d0,x0
+        cmp     x0,b
+        move    #>$b40,x0
+        tlt     x0,b
+        move    #>$1c20,x0
+        cmp     x0,b
+        tgt     x0,b
+        move    b1,x0
+        move    x1,y1
+        mpy     x0,y1,b
+        asl     #$1,b,b                 ; tempo24 x factor x 2
+        move    x:(r7+$14),a
+        move    #>$4,x0
+        cmp     x0,a
+        tlt     x1,b                    ; 0..3: seconds
+        move    #>$6,x0
+        cmp     x0,a
+        tgt     x1,b                    ; 7: AUTO
+        move    b1,x:(r7+$c)
+; ---- RAT, slot 1: slope = T[14 + min(idx, 3)] ------------------------------
         move    x:(r6+$1),a
         and     #>$7f0000,a
         asr     #$10,a,a
         move    #>$3,x0
         cmp     x0,a
         tgt     x0,a
-        add     #>$00000b,a
+        add     #>$00000e,a
         move    a1,n5
         move    r4,r5
         nop
@@ -98,7 +124,7 @@ proc:
         nop
         move    p:(r5),x0
         move    x0,x:(r7+$15)
-; ---- SCHP, slot 7 (r6+$c bits 8-15): five coefficients at T[15 + 5 idx] ----
+; ---- SCHP, slot 7 (r6+$c bits 8-15): five coefficients at T[18 + 5 idx] ----
         move    x:(r6+$c),a
         and     #>$7f00,a
         asr     #$8,a,a
@@ -108,7 +134,7 @@ proc:
         move    a1,x0
         asl     #$2,a,a
         add     x0,a
-        add     #>$00000f,a
+        add     #>$000012,a
         move    a1,n5
         move    r4,r5
         nop
@@ -161,7 +187,7 @@ proc:
         cmp     x0,b
         tlt     x0,b
         move    x:(r7+$14),a
-        move    #>$4,x0
+        move    #>$7,x0
         cmp     x0,a
         move    x:(r7+$0),x0
         tne     x0,b
@@ -177,7 +203,7 @@ proc:
         sub     x0,a                    ; m - 1/2, 22 bits
         move    a1,x1
         asr     #$11,a,a                ; idx 0..31
-        add     #>$000028,a             ; LOG_BASE 40
+        add     #>$00002b,a             ; LOG_BASE 43
         move    a1,n5
         move    x1,a
         and     #>$1ffff,a
@@ -225,7 +251,7 @@ proc:
         move    a1,x1
         move    x1,a
         asr     #$12,a,a                ; idx 0..31
-        add     #>$000049,a             ; EXP_BASE 73
+        add     #>$00004c,a             ; EXP_BASE 76
         move    a1,n5
         move    x1,a
         and     #>$3ffff,a
