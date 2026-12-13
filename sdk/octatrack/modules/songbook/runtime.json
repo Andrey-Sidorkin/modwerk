@@ -9,6 +9,8 @@
     {"event": "ev_project_new", "fn": "as_project_new", "order": 50},
     {"event": "ev_project_stored", "fn": "as_project_stored", "order": 50},
     {"event": "ev_project_reloaded", "fn": "as_project_reloaded", "order": 50},
-    {"event": "ev_modules_ready", "fn": "as_modules_ready", "order": 50}
+    {"event": "ev_modules_ready", "fn": "as_modules_ready", "order": 50},
+    {"event": "ev_bank_write", "fn": "as_tm_bank_write", "order": 50},
+    {"event": "ev_bank_written", "fn": "as_tm_bank_written", "order": 50}
   ]
 }

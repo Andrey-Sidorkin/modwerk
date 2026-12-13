@@ -1292,9 +1292,21 @@ static int return_setlist(struct as_state *s)
 /* Every job the module posts (a switch, a setlist's start, end or restart, a load's read) borrows SYNC TO CARD's, which
  * ends with NOW SAFE TO EJECT!: closed when it opens, counted from the job's end (the developer's MKI: it showed when a
  * setlist was restarted from another song, 24 November 2026). */
+/* TIMING BUILD (not for release): a book switch's phases in DTIM3 counts (132 MHz), said on screen after it. */
+#ifdef AS_HOST
+static uint32_t tm_now(void) { return 0; }
+#else
+static uint32_t tm_now(void) { return *(const volatile uint32_t *)0xfc07c00cu; }
+#endif
+static uint32_t tm[7];
+static uint8_t tm_due;
+static uint32_t tb[2];                                    /* stock's bank writer: entered, returned (ev_bank_write/written) */
+void as_tm_bank_write(void) { if (tm[0] && !tb[0]) tb[0] = tm_now(); }
+void as_tm_bank_written(void) { if (tb[0] && !tb[1]) tb[1] = tm_now(); }
 int as_writer(uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4)
 {
     struct as_state *s = ready();
+    tm[1] = tm_now();
     if (s->ours) { s->ours = 0; s->hush = 1; }
     if (s->new_check) new_resolve(s);                     /* stock's new-project step is done: the slots tell */
     if (s->verify && !s->load_read) book_check(s);
@@ -1388,6 +1400,7 @@ static int as_writer_(struct as_state *s, uint32_t a1, uint32_t a2, uint32_t a3,
         if (s->damaged ? write_changed(s, s->book) : write_book(s, s->book)) wr8(CHANGED, 0);
         else rc = -1;
     }
+    tm[2] = tm_now();
     int switched = 0;
     if (s->pending >= 0) {
         unsigned to = (unsigned)s->pending;
@@ -1398,6 +1411,7 @@ static int as_writer_(struct as_state *s, uint32_t a1, uint32_t a2, uint32_t a3,
             /* Leaving book 1: its backup, which counts only when all eight files were written: a partial one is never
              * read back (book 1 then comes from arr01-08 themselves). */
             if (s->book == 0) s->backup = !s->damaged && write_book(s, 0);
+            tm[3] = tm_now();
             int ok;
             if (to == 0 && s->backup) {
                 unsigned mark = restore_book1(s, &ok);       /* stock's next write puts these back into arr01-08 */
@@ -1406,6 +1420,7 @@ static int as_writer_(struct as_state *s, uint32_t a1, uint32_t a2, uint32_t a3,
                 ok = read_book(s, to, "work");                /* never marked changed: nothing is written back */
                 wr8(CHANGED, 0);
             }
+            tm[4] = tm_now();
             s->book = (uint8_t)to;                            /* the slots hold the new book now, even after a fault */
             s->redraw = 1;
             s->hush = (uint8_t)ok;
@@ -1419,6 +1434,7 @@ static int as_writer_(struct as_state *s, uint32_t a1, uint32_t a2, uint32_t a3,
     sl_names(s);                                          /* the setlists: names as the book in the slots has them */
     write_lists(s);
     write_place(s);                                       /* where the project is: a load comes back here */
+    tm[5] = tm_now(); if (switched) tm_due = 1;
     if (s->sl_req >= 0 && rc >= 0 && !s->damaged) {      /* YES on the SETLSTS page */
         if (!sl_load(s)) s->failed = 1;
         else write_place(s);                              /* the project says it is in this setlist, from its start */
@@ -2087,6 +2103,7 @@ int as_key(int code, int pressed)
     }
     s->pending = (int8_t)to;
     s->failed = 0;
+    tm[0] = tm_now();
     int rc = our_post(s);                                    /* stock: -7 no project, else busy or a save pending */
     if (rc < 0) { s->pending = -1; message(rc == -7 ? "NO PROJECT" : "CARD BUSY"); }
     return 1;
@@ -2110,6 +2127,28 @@ void as_tick(void *api)
         if (books_front()) draw_change();
     }
     if (s->redraw_list && s->names_req < 0) { s->redraw_list = 0; if (books_front()) draw_change(); }
+    if (tm_due == 1 && !s->redraw && s->pending < 0) { tm_due = 2; tm[6] = tm_now(); }
+    if (tm_due >= 2 && ++tm_due >= 120) {             /* two seconds on: after stock's NOW SAFE TO EJECT! */
+        tm_due = 0;
+        char *t = s->msg;
+        if (!tb[0]) tb[0] = tm[1];
+        if (!tb[1]) tb[1] = tb[0];
+        uint32_t at[6] = { tm[0], tb[0], tb[1], tm[1], tm[5], tm[6] };
+        static const char tag[5] = {'P', 'N', 'J', 'S', 'D'};
+        for (unsigned i = 0; i < 5; ++i) {                 /* in hundredths of a second */
+            unsigned cs = (unsigned)((at[i + 1] - at[i]) / 1320000u);
+            if (cs > 999u) cs = 999u;
+            if (t > s->msg + 18) break;
+            *t++ = tag[i];
+            if (cs >= 100u) *t++ = (char)('0' + cs / 100u);
+            if (cs >= 10u) *t++ = (char)('0' + cs / 10u % 10u);
+            *t++ = (char)('0' + cs % 10u);
+            if (i < 4) *t++ = ' ';
+        }
+        *t = 0;
+        tm[3] = 0; tm[0] = 0; tb[0] = tb[1] = 0;
+        message(s->msg);
+    }
     /* Stock draws the list's names once, when it opens: after a switch, draw them again from the new book. */
     if (s->redraw && s->pending < 0) {
         /* The book's own last choice, as YES in the list makes it. Stock refuses it while a change of its own is
