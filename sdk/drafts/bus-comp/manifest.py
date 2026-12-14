@@ -16,6 +16,11 @@ Signal path (engine.asm has the detail):
 Page 1 keeps slots 2 and 5 (the right-hand column) free for a gain-reduction bar once the
 base can draw one; r7 $13 holds the gain reduction for it.
 
+LCMP splits the audio at the SCHP frequency (low = a Butterworth low-pass, high = the rest, so the
+two always sum to the input) and compresses the low band alone, 3:1 above its own running level
+- 3 dB, at most 6 dB. The running level holds while the bass is 12 dB or more under it, so a drop
+after a break meets the level of the part before it. OFF, or SCHP OFF, is the input word exactly.
+
 The ptable holds the attack, release and ratio constants, the five detector high-pass
 filters, and the log2 and exp2 interpolation tables. Everything below is generated here,
 not typed by hand.
@@ -31,6 +36,12 @@ REL_NOTES = (0.125, 0.25, 0.5, 1.0, 2.0, 4.0)  # 1/32, 1/16, 1/8, 1/4, 1/2 note 
 AUTO_FAST_S = 0.08                           # AUTO's fast follower
 RATIOS = (1.5, 2.0, 4.0, 10.0)
 SCHP_HZ = (None, 60.0, 150.0, 250.0, 500.0)
+# LCMP, the low band's own mild compressor (no knobs; split at the SCHP frequency, off with SCHP OFF)
+LC_ATK_S, LC_REL_S = 0.02, 0.25          # its peak follower, per sample
+LC_RISE_S, LC_FALL_S = 2.0, 2.0           # the low band's running level, per block (fs / 16)
+LC_ABOVE_DB, LC_CAP_DB = -3.0, 6.0        # threshold against that level; most gain reduction
+LC_HOLD_BELOW_DB = 12.0                  # this far under its running level, the level holds (a break)
+LC_START_DBFS = -18.0                    # the running level at init (engine.asm, init)
 
 
 def q23(v):
@@ -53,6 +64,23 @@ def highpass(f):
     return (b0 / 4, -2 * b0 / 4, b0 / 4, (2 * cw / a0) / 4, (-(1 - al) / a0) / 4)
 
 
+def lowpass(f):
+    """(b0, b1, b2, -a1, -a2) / 4 of LCMP's Butterworth low-pass (Q 0.7071), an octave above SCHP:
+    x + K lo is a shelf that is fully down below SCHP and eases off over the octave above it (at the
+    corner itself the low-pass is 90 degrees behind and K would cut nothing). None (SCHP OFF, LCMP
+    silent) takes 150 Hz so the filter state stays sane."""
+    w = 2 * math.pi * 2 * (f or 150.0) / FS
+    cw, al = math.cos(w), math.sin(w) / (2 * 0.7071067811865476)
+    a0 = 1 + al
+    b0 = (1 - cw) / 2 / a0
+    return (b0 / 4, 2 * b0 / 4, b0 / 4, (2 * cw / a0) / 4, (-(1 - al) / a0) / 4)
+
+
+def db32(db):
+    """dB as log2 / 32, the engine's level unit."""
+    return math.log2(10 ** (db / 20)) / 32
+
+
 def note_factor(beats):
     """A note's release follower: time constant a third of the note, so it has let go by the next one.
     The coefficient is 1 / (tau fs) = tempo24 x this x 4 (tempo24 = 24 x BPM; tau fs >= 367, so 1/x
@@ -72,7 +100,19 @@ TABLE = tuple(
     + [q23(math.log2(0.5 + i / 64) / 32) for i in range(33)]       # 42..74 log2(m)/32, m in [0.5, 1]
     + [q23(2 ** (i / 32 - 1)) for i in range(33)]                  # 75..107 2^(f - 1), f in [0, 1]
 )
-assert len(TABLE) == EXP_BASE + 33
+LP_BASE = EXP_BASE + 33                      # 108
+LC_BASE = LP_BASE + 5 * len(SCHP_HZ)         # 133
+TABLE += tuple(
+    [q23(c) for f in SCHP_HZ for c in lowpass(f)]                 # 108..132 LCMP low-pass
+    + [q23(onepole(LC_ATK_S)), q23(onepole(LC_REL_S)),            # 133, 134 per sample
+       q23(1.0 - math.exp(-16.0 / (LC_RISE_S * FS))),             # 135 running level, rising
+       q23(1.0 - math.exp(-16.0 / (LC_FALL_S * FS))),             # 136 falling
+       q23(db32(-LC_HOLD_BELOW_DB)),                              # 137 hold this far under
+       q23(db32(LC_ABOVE_DB)), q23(db32(LC_CAP_DB))]              # 138, 139
+)
+assert len(TABLE) == LC_BASE + 7
+LC_START = q23(db32(LC_START_DBFS))
+assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
 
 THRS_LABELS = tuple(f"{d:+d}" if d else "0" for d in range(-20, 21))
 MKUP_LABELS = tuple(f"{d:+d}" if d else "0" for d in range(-5, 16))
@@ -96,7 +136,7 @@ MODULE = Module(
     ),
 
     # Page 1: A THRS, B MKUP, D ATK, E REL; C and F stay free for the gain-reduction bar.
-    # Page 2: A RAT, B SCHP, C MIX, D SAT.
+    # Page 2: A RAT, B SCHP, C MIX, D SAT, E LCMP.
     params=(
         Param(b"THRS", 20, 41, True, W, labels=THRS_LABELS,
               doc="threshold in dB around -12 dBFS at the effect's input (0 = -12 dBFS)"),
@@ -116,7 +156,9 @@ MODULE = Module(
               doc="parallel mix: 0 = the dry track exactly, 127 = compressed only"),
         Param(b"SAT", 0, 128, True, P,
               doc="soft saturation after the compressor; 0 = off"),
-        Param(), Param(),
+        Param(b"LCMP", 0, 2, True, S, labels=("OFF", "ON"),
+              doc="evens out the bass below SCHP on its own, against its running level; needs SCHP on"),
+        Param(),
     ),
 
     dsp=DspSection(
@@ -133,5 +175,5 @@ MODULE = Module(
 
     gates=(Gate("modules/bus-comp/verify.py", remix_arg=False),),
     # Dearest: AUTO release (the slow follower), a detector filter, saturation on, parallel mix.
-    dear={"THRS": 0, "RAT": 3, "ATK": 0, "REL": 6, "MKUP": 20, "SCHP": 4, "MIX": 64, "SAT": 127},
+    dear={"THRS": 0, "RAT": 3, "ATK": 0, "REL": 6, "MKUP": 20, "SCHP": 4, "MIX": 64, "SAT": 127, "LCMP": 1},
 )

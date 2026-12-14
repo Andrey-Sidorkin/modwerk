@@ -14,6 +14,9 @@
 ;   y    = clip(x * G * 8);  z = clip(4 y)              gain, then +12 dB into the saturator
 ;   w    = y + S ((z - z^3/3) / 4 - y)                   SAT blends the driven branch in
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
+;   LCMP: lo = low-pass(x) at the SCHP frequency, per channel; x' = x + K lo before
+;   the gain (K = gL - 1, so the high band passes and the low band is at gL; K 0 is
+;   the input word exactly). el follows |lo of (L + R)/2| (20 ms / 250 ms).
 ; Per block:
 ;   es  += (e - es) * (rising ? 0.25 s : 1.6 s)          AUTO's slow follower
 ;   KREL = for a note, tempo24 x its factor x 4; AUTO its own coefficient
@@ -21,6 +24,9 @@
 ;   L32  = log2(lev) / 32                                clb, normf, table
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
 ;   G    = 2^(32 (mk32 - gr32 - 3/32))                   gain / 8, exp2 table, normf
+;   LCMP: av follows log2(el)/32 (2 s, held while el is 12 dB or more under it);
+;   grl = clamp((Ll32 - av + 3 dB) * 2/3, 0, 6 dB); gL = 2^-32grl; K = 0 when
+;   LCMP is OFF or SCHP is OFF; K ramps, its last 16 LSB snapped.
 ;
 ; Levels and gains are in log2 / 32, so -32..0 octaves fit a fraction. The
 ; gain is kept / 8 (18 dB of headroom for MKUP) and restored by asl #3.
@@ -33,6 +39,11 @@
 ;   $13 gr32 (the gain reduction, >= 0, for a meter)
 ;   $14 REL index (6 = AUTO)  $15 slope  $16 scratch count
 ;   $17 thr32    $18 mk32 - 3/32
+;   $19 el       $1a K (run)  $1b dK
+;   $1c..$20 low-pass b0/4 b1/4 b2/4 -a1/4 -a2/4
+;   $21 L x1  $22 L x2  $23 L lo (y1)  $24 L y2
+;   $25 R x1  $26 R x2  $27 R lo (y1)  $28 R y2
+;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
 ; Every Tcc reads the compare directly above it, with only moves between.
@@ -46,7 +57,8 @@ init:
         do      #>64,>bc_zeroend
         move    a,x:(r5)+
 bc_zeroend:
-        nop
+        move    #>$f40a83,x0            ; -18 dBFS in log2 / 32 (manifest.py LC_START)
+        move    x0,x:(r7+$29)
         rts
 
 proc:
@@ -129,6 +141,7 @@ proc:
         move    #>$4,x0
         cmp     x0,a
         tgt     x0,a
+        move    a1,x:(r7+$2a)
         move    a1,x0
         asl     #$2,a,a
         add     x0,a
@@ -295,6 +308,156 @@ proc:
         sub     x0,a
         asr     #$4,a,a
         move    a,x:(r7+$12)
+; ---- LCMP, per block ----------------------------------------------------------
+; the low-pass at the SCHP frequency, T[LP_BASE 108 + 5 idx]
+        move    x:(r7+$2a),a
+        move    a1,x0
+        asl     #$2,a,a
+        add     x0,a
+        add     #>$00006c,a
+        move    a1,n5
+        move    r4,r5
+        nop
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,x0
+        move    x0,x:(r7+$1c)
+        move    p:(r5)+,x0
+        move    x0,x:(r7+$1d)
+        move    p:(r5)+,x0
+        move    x0,x:(r7+$1e)
+        move    p:(r5)+,x0
+        move    x0,x:(r7+$1f)
+        move    p:(r5),x0
+        move    x0,x:(r7+$20)
+; el's attack and release, T[LC_BASE 133], T[134]
+        move    #>$000085,n5
+        move    r4,r5
+        nop
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,x0
+        move    x0,x:(r7+$2c)
+        move    p:(r5),x0
+        move    x0,x:(r7+$2d)
+; Ll32 = log2(el) / 32, el floored at 2^-20
+        move    x:(r7+$19),b
+        move    #>$000008,x0
+        cmp     x0,b
+        tlt     x0,b
+        clb     b,a
+        normf   a1,b
+        move    a1,x:(r7+$16)
+        move    b,a
+        move    #>$400000,x0
+        sub     x0,a
+        move    a1,x1
+        asr     #$11,a,a
+        add     #>$00002a,a             ; LOG_BASE 42
+        move    a1,n5
+        move    x1,a
+        and     #>$1ffff,a
+        asl     #$6,a,a
+        move    r4,r5
+        move    a,x0
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,y0
+        move    p:(r5),b
+        move    y0,a
+        sub     a,b
+        move    b,y1
+        mpy     x0,y1,a
+        add     y0,a
+        move    x:(r7+$16),b
+        asl     #$12,b,b
+        add     b,a                     ; Ll32
+        move    a,x:(r7+$2b)
+; av += (Ll32 - av) * (rising ? T[135] : T[136]); held while Ll32 - av < T[137] (-12 dB)
+        move    #>$000087,n5
+        move    r4,r5
+        nop
+        move    (r5)+n5
+        nop
+        move    x:(r7+$29),y1
+        sub     y1,a
+        move    a,x1
+        move    p:(r5)+,b
+        move    p:(r5)+,y0
+        tmi     y0,b
+        move    p:(r5)+,x0
+        cmp     x0,a
+        move    #>$000000,y0
+        tlt     y0,b
+        move    b,y0
+        move    y1,a
+        mac     x1,y0,a
+        move    a,x:(r7+$29)
+; grl = clamp((Ll32 - av - T[138]) * 2/3, 0, T[139] (6 dB)); T[138] is -3 dB
+        move    a,x0
+        move    x:(r7+$2b),a
+        sub     x0,a
+        move    p:(r5)+,x0
+        sub     x0,a
+        move    #>$000000,x0
+        tlt     x0,a
+        move    a,x0
+        move    #>$555555,y1
+        mpy     x0,y1,a
+        move    p:(r5),x0
+        cmp     x0,a
+        tgt     x0,a
+; gL = 2^-u, u = 32 grl < 1: 2^(f - 1) at f = 1 - u from the exp2 table; K = gL - 1
+        asl     #$5,a,a
+        move    a,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        move    a1,x1
+        move    x1,a
+        asr     #$12,a,a
+        add     #>$00004b,a             ; EXP_BASE 75
+        move    a1,n5
+        move    x1,a
+        and     #>$3ffff,a
+        asl     #$5,a,a
+        move    r4,r5
+        move    a,x0
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,y0
+        move    p:(r5),b
+        move    y0,a
+        sub     a,b
+        move    b,y1
+        mpy     x0,y1,a
+        add     y0,a                    ; gL in [1/2, 1]
+        move    #>$400000,x0
+        sub     x0,a
+        sub     x0,a                    ; K in [-1/2, 0]
+; K = 0 with SCHP OFF or LCMP OFF (slot 10, r6+$e bits 16-23)
+        move    x:(r7+$2a),b
+        tst     b
+        move    #>$000000,x0
+        teq     x0,a
+        move    x:(r6+$e),b
+        and     #>$7f0000,b
+        tst     b
+        teq     x0,a
+; dK = (K - run) / 16; under 16 LSB the run takes K at once, so OFF lands exactly on 0
+        move    a,y1
+        move    x:(r7+$1a),x0
+        sub     x0,a
+        tfr     a,b
+        abs     b
+        move    #>$000010,x0
+        move    #>$000000,x1
+        cmp     x0,b
+        tlt     x1,a
+        move    y1,b
+        sub     a,b
+        move    b,x:(r7+$1a)
+        asr     #$4,a,a
+        move    a,x:(r7+$1b)
 ; ===========================================================================
 ; PER SAMPLE
 ; ===========================================================================
@@ -352,8 +515,75 @@ proc:
         move    x:(r7+$12),x0
         add     x0,a
         move    a,x:(r7+$11)
+; ---- LCMP's low band per channel (low-pass an octave above SCHP), and el ------------------------------------
+        move    x:(r0),x1
+        move    x:(r7+$1c),y0
+        mpy     x1,y0,a
+        move    x:(r7+$22),y1
+        move    x:(r7+$1e),y0
+        mac     y1,y0,a
+        move    x:(r7+$21),y1
+        move    x:(r7+$1d),y0
+        mac     y1,y0,a
+        move    y1,x:(r7+$22)
+        move    x1,x:(r7+$21)
+        move    x:(r7+$24),y1
+        move    x:(r7+$20),y0
+        mac     y1,y0,a
+        move    x:(r7+$23),y1
+        move    x:(r7+$1f),y0
+        mac     y1,y0,a
+        move    y1,x:(r7+$24)
+        asl     #$2,a,a
+        rnd     a
+        move    a,x:(r7+$23)
+        move    x:(r0+n0),x1
+        move    x:(r7+$1c),y0
+        mpy     x1,y0,a
+        move    x:(r7+$26),y1
+        move    x:(r7+$1e),y0
+        mac     y1,y0,a
+        move    x:(r7+$25),y1
+        move    x:(r7+$1d),y0
+        mac     y1,y0,a
+        move    y1,x:(r7+$26)
+        move    x1,x:(r7+$25)
+        move    x:(r7+$28),y1
+        move    x:(r7+$20),y0
+        mac     y1,y0,a
+        move    x:(r7+$27),y1
+        move    x:(r7+$1f),y0
+        mac     y1,y0,a
+        move    y1,x:(r7+$28)
+        asl     #$2,a,a
+        rnd     a
+        move    a,x:(r7+$27)
+        move    x:(r7+$23),a
+        move    x:(r7+$27),x0
+        add     x0,a
+        asr     #$1,a,a
+        abs     a
+        move    x:(r7+$19),y1
+        sub     y1,a
+        move    a,x1
+        move    x:(r7+$2c),b
+        move    x:(r7+$2d),y0
+        tmi     y0,b
+        move    b,y0
+        move    y1,a
+        mac     x1,y0,a
+        move    a,x:(r7+$19)
+        move    x:(r7+$1a),a
+        move    x:(r7+$1b),x0
+        add     x0,a
+        move    a,x:(r7+$1a)
 ; ---- left -----------------------------------------------------------------------
-        move    x:(r0),y1
+        move    x:(r7+$23),y1
+        move    x:(r7+$1a),y0
+        mpy     y1,y0,a
+        move    x:(r0),x0
+        add     x0,a                    ; x' = x + K lo
+        move    a,y1
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a
@@ -386,7 +616,12 @@ proc:
         add     b,a
         move    a,x:(r0)
 ; ---- right ----------------------------------------------------------------------
-        move    x:(r0+n0),y1
+        move    x:(r7+$27),y1
+        move    x:(r7+$1a),y0
+        mpy     y1,y0,a
+        move    x:(r0+n0),x0
+        add     x0,a                    ; x' = x + K lo
+        move    a,y1
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a

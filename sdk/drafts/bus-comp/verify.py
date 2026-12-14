@@ -39,7 +39,7 @@ MOD = run_path(str(HERE / "manifest.py"))["MODULE"]
 FRAMES = 16
 ORG, TABLE_AT = 0x2000, 0x3000
 FS = 44100
-DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 6, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0}
+DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 6, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0, "LCMP": 0}
 FAILS = []
 
 
@@ -173,13 +173,78 @@ def gr_curve(L, x, hop=64):
     return 20 * np.log10(np.maximum(xi, 1) / np.maximum(yo, 1)), hop
 
 
+def lcmp(render):
+    print("LCMP (the low band's own compressor; main compressor out of the way):")
+    off = dict(THRS=40, MKUP=5)
+    n = FS
+    t = np.arange(12 * n) / FS
+    rng = np.random.default_rng(3)
+
+    def bass(levels, beat=0.25, f=50.0):
+        env = np.repeat(10 ** (np.asarray(levels, dtype=float) / 20), int(beat * FS))
+        env = env * np.exp(-((np.arange(len(env)) % int(beat * FS)) / FS) / 0.12)
+        return env * np.sin(2 * np.pi * f * np.arange(len(env)) / FS)
+
+    def note_peaks(v, beat=0.25):
+        m = int(beat * FS)
+        v = np.abs(np.asarray(v, dtype=float)) / (1 << 23)
+        return np.array([10 * np.log10(max(np.mean(v[i:i + m] ** 2), 1e-18)) for i in range(0, len(v) - m + 1, m)])
+
+    mix = 0.4 * bass([-6, -6, -14, -6] * 24) + 0.05 * rng.standard_normal(96 * int(0.25 * FS))
+    x = np.array(q23(np.clip(mix, -1, 1)))
+    a = render(x, x, knobs(THRS=0, RAT=3, SCHP=0, LCMP=1))
+    b = render(x, x, knobs(THRS=0, RAT=3, SCHP=0, LCMP=0))
+    check("SCHP OFF: LCMP ON is LCMP OFF exactly, compressing", all(np.array_equal(p, q) for p, q in zip(a, b)))
+
+    x = np.array(q23(0.5 * np.sin(2 * np.pi * 50 * t[:8 * n])))
+    a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
+    cut = db(peak(x)) - db(peak(a))
+    check("a steady bass settles about 2 dB down (3 dB under its own level, 3:1)", 1.0 < cut < 3.0, f"{cut:.2f} dB")
+
+    for schp in (1, 2, 4):
+        x = np.array(q23(bass([-4, -4, -16, -4, -10, -4, -16, -8] * 12)))
+        a, _ = render(x, x, knobs(**off, SCHP=schp, LCMP=1))
+        pi, po = note_peaks(x)[48:], note_peaks(a)[48:]
+        si, so = pi.max() - pi.min(), po.max() - po.min()
+        check(f"SCHP {('', '60', '150', '250', '500')[schp]}: bass notes come closer together",
+              so < si - 1.0, f"spread {si:.1f} dB -> {so:.1f} dB, most cut {np.max(pi - po):.1f} dB")
+        check(f"SCHP {('', '60', '150', '250', '500')[schp]}: never more than 6 dB off the low band",
+              np.max(pi - po) < 6.3, f"{np.max(pi - po):.2f} dB")
+
+    hi = 0.2 * np.sin(2 * np.pi * 2000 * np.arange(len(x)) / FS)
+    x = np.array(q23(bass([-4, -4, -16, -4, -10, -4, -16, -8] * 12) * 0.6 + hi))
+    a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
+    sp = lambda v: np.abs(np.fft.rfft(np.asarray(v[-32768:], dtype=float) * np.hanning(32768)))
+    k = int(round(2000 * 32768 / FS))
+    d = db(sp(a)[k - 2:k + 3].max() / sp(x)[k - 2:k + 3].max())
+    check("the highs pass untouched while the bass is compressed (2 kHz within 0.2 dB)", abs(d) < 0.2, f"{d:+.2f} dB")
+
+    seg = bass([-6] * 16)
+    x = np.array(q23(np.concatenate([seg, np.zeros(8 * FS), seg])))
+    a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
+    pa = note_peaks(a)
+    first, settled = pa[-16:-14].mean(), pa[-4:].mean()
+    check("a drop after 8 s without bass is not squashed (first notes within 1 dB of later ones)",
+          abs(first - settled) < 1.0, f"first {first:.1f} dBFS, settled {settled:.1f} dBFS")
+
+    f40 = 15 * FS / 16384  # 40.4 Hz, on an FFT bin
+    x = np.array(q23(np.clip(0.7 * np.sin(2 * np.pi * f40 * t[:10 * n]), -1, 1)))
+    a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
+    v = np.asarray(a[-16384:], dtype=float)
+    spc = np.abs(np.fft.rfft(v))
+    kk = 15
+    fund = spc[kk]
+    rest = np.sqrt(sum(spc[h * kk - 1:h * kk + 2].max() ** 2 for h in range(2, 10)))
+    check("a steady 40 Hz bass, compressed, stays clean (THD under 0.4 %)", rest / fund < 4e-3, f"{100 * rest / fund:.3f} %")
+
+
 def main():
     render = dsp_host_render()
 
     print("state seeds:")
     rng = np.random.default_rng(7)
     x = np.array(q23(0.5 * np.sin(2 * np.pi * 220 * np.arange(8192) / FS) * (rng.random(8192) > 0.3)))
-    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=6, MKUP=20, SCHP=4, MIX=64, SAT=127)):
+    for kn in (knobs(), knobs(THRS=0, RAT=3, ATK=0, REL=6, MKUP=20, SCHP=4, MIX=64, SAT=127, LCMP=1)):
         ref = render(x, x[::-1].copy(), kn)
         for seed in (0x5a17c3, 0x93e04b):
             out = render(x, x[::-1].copy(), kn, seed=seed)
@@ -187,7 +252,7 @@ def main():
 
     print("silence:")
     z = np.zeros(4096, dtype=int)
-    L, R = render(z, z, knobs(MKUP=20, SAT=127, SCHP=4))
+    L, R = render(z, z, knobs(MKUP=20, SAT=127, SCHP=4, LCMP=1))
     check("silence in, zeros out", not L.any() and not R.any())
 
     print("passthrough:")
@@ -296,6 +361,8 @@ def main():
         print(f"    SAT {sat} at -12 dBFS: THD {100 * thd(L):.2f} %, level {db(peak(L)) - db(peak(x)):+.2f} dB")
     L, _ = render(x, x, knobs(THRS=40, SAT=64))
     check("SAT 64 is audible at -12 dBFS (THD over 1 %)", thd(L) > 0.01, f"{100 * thd(L):.2f} %")
+
+    lcmp(render)
 
     print("LFO words and split blocks:")
     x = np.array(q23(tone(-3, 16384)))
