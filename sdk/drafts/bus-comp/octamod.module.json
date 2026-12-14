@@ -179,7 +179,7 @@
       "name": "LCMP",
       "default": 0,
       "count": 2,
-      "doc": "Evens out the bass below SCHP on its own, around its own running level: loud notes come down and quiet ones up, at most 3 dB, so the bass keeps its level. Holds through breaks. Needs SCHP on; OFF or SCHP OFF passes the signal exactly",
+      "doc": "Bass compressor for the low band (up to about an octave above SCHP): quickly pulls loud bass notes down, at most 3 dB, and gives the level back slowly, so the bass gets more even without getting quieter. Needs SCHP on; OFF or SCHP OFF passes the signal exactly",
       "labels": [
         "OFF",
         "ON"
