@@ -17,9 +17,10 @@ Page 1 keeps slots 2 and 5 (the right-hand column) free for a gain-reduction bar
 base can draw one; r7 $13 holds the gain reduction for it.
 
 LCMP splits the audio at the SCHP frequency (low = a Butterworth low-pass, high = the rest, so the
-two always sum to the input) and compresses the low band alone, 3:1 above its own running level
-- 3 dB, at most 6 dB. The running level holds while the bass is 12 dB or more under it, so a drop
-after a break meets the level of the part before it. OFF, or SCHP OFF, is the input word exactly.
+two always sum to the input) and levels the low band alone, 3:1 around its own running level both
+ways, at most 3 dB up or down: loud notes come down, quiet ones up, and the bass keeps its level.
+The running level holds while the bass is 12 dB or more under it (the boost fades out on the way),
+so a drop after a break meets the level of the part before it. OFF, or SCHP OFF, is the input word exactly.
 
 The ptable holds the attack, release and ratio constants, the five detector high-pass
 filters, and the log2 and exp2 interpolation tables. Everything below is generated here,
@@ -39,7 +40,9 @@ SCHP_HZ = (None, 60.0, 150.0, 250.0, 500.0)
 # LCMP, the low band's own mild compressor (no knobs; split at the SCHP frequency, off with SCHP OFF)
 LC_ATK_S, LC_REL_S = 0.02, 0.25          # its peak follower, per sample
 LC_RISE_S, LC_FALL_S = 2.0, 2.0           # the low band's running level, per block (fs / 16)
-LC_ABOVE_DB, LC_CAP_DB = -3.0, 6.0        # threshold against that level; most gain reduction
+LC_RANGE_DB = 3.0                        # 3:1 around that level, at most this far up or down
+LC_CENTRE_DB = 0.75                      # the level it levels to, over the running level: the loud notes
+                                         # carry most of the energy, so the bass keeps its loudness
 LC_HOLD_BELOW_DB = 12.0                  # this far under its running level, the level holds (a break)
 LC_START_DBFS = -18.0                    # the running level at init (engine.asm, init)
 
@@ -108,13 +111,14 @@ TABLE += tuple(
        q23(1.0 - math.exp(-16.0 / (LC_RISE_S * FS))),             # 135 running level, rising
        q23(1.0 - math.exp(-16.0 / (LC_FALL_S * FS))),             # 136 falling
        q23(db32(-LC_HOLD_BELOW_DB)),                              # 137 hold this far under
-       q23(db32(LC_ABOVE_DB)), q23(db32(LC_CAP_DB))]              # 138, 139
+       q23(db32(LC_CENTRE_DB)),                                   # 138 centre
+       q23(db32(LC_RANGE_DB)), q23(db32(LC_HOLD_BELOW_DB))]       # 139 range, 140 boost taper
 )
-assert len(TABLE) == LC_BASE + 7
+assert len(TABLE) == LC_BASE + 8
 LC_START = q23(db32(LC_START_DBFS))
 assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
 
-THRS_LABELS = tuple(f"{d:+d}" if d else "0" for d in range(-20, 21))
+THRS_LABELS = tuple(str(d) for d in range(-40, 1))
 MKUP_LABELS = tuple(f"{d:+d}" if d else "0" for d in range(-5, 16))
 
 P, S, W = Formatter.PLAIN, Formatter.STEPPED, Formatter.WIDE_STEPPED
@@ -138,8 +142,8 @@ MODULE = Module(
     # Page 1: A THRS, B MKUP, D ATK, E REL; C and F stay free for the gain-reduction bar.
     # Page 2: A RAT, B SCHP, C MIX, D SAT, E LCMP.
     params=(
-        Param(b"THRS", 20, 41, True, W, labels=THRS_LABELS,
-              doc="threshold in dB around -12 dBFS at the effect's input (0 = -12 dBFS)"),
+        Param(b"THRS", 30, 41, True, W, labels=THRS_LABELS,
+              doc="threshold in dBFS at the effect's input, -40 to 0 (0 = hardly any compression)"),
         Param(b"MKUP", 5, 21, True, W, labels=MKUP_LABELS,
               doc="make-up gain in dB after the compressor"),
         Param(),

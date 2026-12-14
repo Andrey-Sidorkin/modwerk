@@ -25,7 +25,7 @@
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
 ;   G    = 2^(32 (mk32 - gr32 - 3/32))                   gain / 8, exp2 table, normf
 ;   LCMP: av follows log2(el)/32 (2 s, held while el is 12 dB or more under it);
-;   grl = clamp((Ll32 - av + 3 dB) * 2/3, 0, 6 dB); gL = 2^-32grl; K = 0 when
+;   gL = 2^(32 v), v 3:1 around av both ways, +-3 dB (below); K = 0 when
 ;   LCMP is OFF or SCHP is OFF; K ramps, its last 16 LSB snapped.
 ;
 ; Levels and gains are in log2 / 32, so -32..0 octaves fit a fraction. The
@@ -161,13 +161,13 @@ proc:
         move    x0,x:(r7+$9)
         move    p:(r5),x0
         move    x0,x:(r7+$a)
-; ---- THRS, slot 0: thr32 = i/128 * 128/192.66 - 32/192.66 -------------------
+; ---- THRS, slot 0: thr32 = (i - 40) dBFS = i/128 * 128/192.66 - 40/192.66 -----
         move    x:(r6+$0),a
         and     #>$7f0000,a
         move    a1,x0
         move    #>$550a97,y1
         mpy     x0,y1,a
-        add     #>$eabd5a,a
+        add     #>$e56cb1,a
         move    a,x:(r7+$17)
 ; ---- MKUP, slot 1: mk32 - 3/32 ---------------------------------------------
         move    x:(r6+$1),a
@@ -395,25 +395,41 @@ proc:
         move    y1,a
         mac     x1,y0,a
         move    a,x:(r7+$29)
-; grl = clamp((Ll32 - av - T[138]) * 2/3, 0, T[139] (6 dB)); T[138] is -3 dB
+; the low band's gain v (log2 / 32, + boosts), d = Ll32 - av:
+;   d -= T[138] (the centre, 0.75 dB over av)
+;   v = min(clamp(-2/3 d, -T[139], T[139]), max(0, (d + T[140]) / 2))
+; 3:1 around its own level both ways, at most 3 dB; under it the boost tapers
+; to 0 at 12 dB down, where av holds (a break), so tails are not pumped up.
         move    a,x0
         move    x:(r7+$2b),a
         sub     x0,a
         move    p:(r5)+,x0
         sub     x0,a
-        move    #>$000000,x0
-        tlt     x0,a
+        move    a,x1                    ; d
         move    a,x0
-        move    #>$555555,y1
+        move    #>$aaaaab,y1            ; -2/3
         mpy     x0,y1,a
-        move    p:(r5),x0
+        move    p:(r5)+,x0              ; 3 dB
         cmp     x0,a
         tgt     x0,a
-; gL = 2^-u, u = 32 grl < 1: 2^(f - 1) at f = 1 - u from the exp2 table; K = gL - 1
+        move    x0,b
+        neg     b
+        cmp     b,a
+        tlt     b,a
+        move    a,y0                    ; v1
+        move    x1,a
+        move    p:(r5),x0               ; 12 dB
+        add     x0,a
+        asr     #$1,a,a
+        move    #>$000000,x0
+        tlt     x0,a
+        move    y0,x0
+        cmp     x0,a
+        tgt     x0,a                    ; v
+; gL = 2^(32 v): 2^(f - 1) at f = 32 v + 1/2 from the exp2 table is gL / sqrt 2
         asl     #$5,a,a
-        move    a,x0
-        move    #>$7fffff,a
-        sub     x0,a
+        move    #>$400000,x0
+        add     x0,a
         move    a1,x1
         move    x1,a
         asr     #$12,a,a
@@ -432,10 +448,13 @@ proc:
         sub     a,b
         move    b,y1
         mpy     x0,y1,a
-        add     y0,a                    ; gL in [1/2, 1]
+        add     y0,a                    ; gL / sqrt 2
+        move    a,x0
+        move    #>$5a827a,y1
+        mpy     x0,y1,a                 ; gL / 2
         move    #>$400000,x0
         sub     x0,a
-        sub     x0,a                    ; K in [-1/2, 0]
+        asl     #$1,a,a                 ; K = gL - 1, -0.29 .. +0.41
 ; K = 0 with SCHP OFF or LCMP OFF (slot 10, r6+$e bits 16-23)
         move    x:(r7+$2a),b
         tst     b

@@ -9,7 +9,7 @@ Gates:
   passthrough  -> MIX 0 is the dry signal exactly, while the compressor works
   static curve -> a steady 1 kHz tone: the output follows threshold, ratio and make-up within 0.7 dB
   ratios       -> 12 dB over the threshold gives 12 (1 - 1/RAT) dB of gain reduction for each RAT
-  THRS +20     -> no gain reduction at 0 dBFS
+  THRS 0 dBFS  -> no gain reduction at 0 dBFS
   SCHP         -> a 40 Hz tone pushes the compressor at most a third as hard with SCHP 150 as with OFF
   attack       -> ATK 0.1 ms reaches half its gain reduction sooner than 30 ms, and 30 ms within 5..60 ms
   release      -> AUTO recovers faster after a short burst than after a long one; the notes
@@ -39,7 +39,8 @@ MOD = run_path(str(HERE / "manifest.py"))["MODULE"]
 FRAMES = 16
 ORG, TABLE_AT = 0x2000, 0x3000
 FS = 44100
-DEFAULTS = {"THRS": 20, "RAT": 2, "ATK": 4, "REL": 6, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0, "LCMP": 0}
+DEFAULTS = {"THRS": 28,  # -12 dBFS, which the curve gates count from
+            "RAT": 2, "ATK": 4, "REL": 6, "MKUP": 5, "SCHP": 0, "MIX": 127, "SAT": 0, "LCMP": 0}
 FAILS = []
 
 
@@ -199,7 +200,7 @@ def lcmp(render):
     x = np.array(q23(0.5 * np.sin(2 * np.pi * 50 * t[:8 * n])))
     a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
     cut = db(peak(x)) - db(peak(a))
-    check("a steady bass settles about 2 dB down (3 dB under its own level, 3:1)", 1.0 < cut < 3.0, f"{cut:.2f} dB")
+    check("a steady bass keeps its level (within 0.5 dB)", abs(cut) < 0.5, f"{-cut:+.2f} dB")
 
     for schp in (1, 2, 4):
         x = np.array(q23(bass([-4, -4, -16, -4, -10, -4, -16, -8] * 12)))
@@ -207,10 +208,12 @@ def lcmp(render):
         pi, po = note_peaks(x)[48:], note_peaks(a)[48:]
         si, so = pi.max() - pi.min(), po.max() - po.min()
         check(f"SCHP {('', '60', '150', '250', '500')[schp]}: bass notes come closer together",
-              so < si - 1.0, f"spread {si:.1f} dB -> {so:.1f} dB, most cut {np.max(pi - po):.1f} dB")
-        check(f"SCHP {('', '60', '150', '250', '500')[schp]}: never more than 6 dB off the low band",
-              np.max(pi - po) < 6.3, f"{np.max(pi - po):.2f} dB")
-
+              so < si - 1.0, f"spread {si:.1f} dB -> {so:.1f} dB")
+        nm = ('', '60', '150', '250', '500')[schp]
+        check(f"SCHP {nm}: never more than 3 dB up or down", np.max(np.abs(pi - po)) < 3.3,
+              f"{np.max(po - pi):+.1f} / {np.min(po - pi):+.1f} dB")
+        lv = 10 * np.log10(np.mean(10 ** (po / 10)) / np.mean(10 ** (pi / 10)))
+        check(f"SCHP {nm}: the bass keeps its level over the riff (within 1 dB)", abs(lv) < 1.0, f"{lv:+.2f} dB")
     hi = 0.2 * np.sin(2 * np.pi * 2000 * np.arange(len(x)) / FS)
     x = np.array(q23(bass([-4, -4, -16, -4, -10, -4, -16, -8] * 12) * 0.6 + hi))
     a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
@@ -261,7 +264,7 @@ def main():
     L, R = render(x, y, knobs(THRS=0, RAT=3, MIX=0, SAT=127, MKUP=20))
     check("MIX 0: the dry signal exactly, compressing", np.array_equal(L, x[:len(L)]) and np.array_equal(R, y[:len(R)]))
 
-    print("static curve (THRS 0 = -12 dBFS, RAT 4, MKUP 0, REL a bar at 120 BPM):")
+    print("static curve (THRS -12 dBFS, RAT 4, MKUP 0, REL a bar at 120 BPM):")
     worst = 0.0
     for lev in (-36, -24, -18, -12, -6, -3, 0):
         g, lr = gr_db(render, lev, knobs(REL=5))
@@ -281,7 +284,7 @@ def main():
         g, _ = gr_db(render, -30, knobs(MKUP=j, REL=5))
         check(f"MKUP {want:+.0f} dB below the threshold", abs(-g - want) <= 0.3, f"{-g:.2f} dB")
     g, _ = gr_db(render, 0, knobs(THRS=40, REL=5))
-    check("THRS +20: no gain reduction at 0 dBFS", abs(g) <= 0.1, f"{g:.2f} dB")
+    check("THRS 0 dBFS: no gain reduction at 0 dBFS", abs(g) <= 0.1, f"{g:.2f} dB")
     g, lr = gr_db(render, -3, knobs(RAT=3))
     check("left and right get the same gain", abs(lr) <= 0.05, f"{lr:.3f} dB")
 
