@@ -200,7 +200,7 @@ def lcmp(render):
     x = np.array(q23(0.5 * np.sin(2 * np.pi * 50 * t[:8 * n])))
     a, _ = render(x, x, knobs(**off, SCHP=2, LCMP=1))
     cut = db(peak(x)) - db(peak(a))
-    check("a steady bass keeps its level (within 0.5 dB)", abs(cut) < 0.5, f"{-cut:+.2f} dB")
+    check("a steady bass keeps its level (within 1.5 dB: the make-up is set for notes)", abs(cut) < 1.5, f"{-cut:+.2f} dB")
 
     for schp in (1, 2, 4):
         x = np.array(q23(bass([-4, -4, -16, -4, -10, -4, -16, -8] * 12)))
@@ -210,6 +210,14 @@ def lcmp(render):
         check(f"SCHP {('', '60', '150', '250', '500')[schp]}: bass notes come closer together",
               so < si - 1.0, f"spread {si:.1f} dB -> {so:.1f} dB")
         nm = ('', '60', '150', '250', '500')[schp]
+        b0, _ = render(x, x, knobs(**off, SCHP=schp, LCMP=0))
+        m = int(0.25 * FS)
+        def crest(v):
+            v = np.abs(np.asarray(v, dtype=float))
+            return np.mean([20 * np.log10(v[i:i + int(0.03 * FS)].max() / np.sqrt(np.mean(v[i:i + m] ** 2)))
+                            for i in range(48 * m, len(v) - m, m)])
+        dc = crest(a) - crest(b0)
+        check(f"SCHP {nm}: notes keep their body (onset over note level up by under 0.8 dB, the 5 ms detector's lag)", dc < 0.8, f"{dc:+.2f} dB")
         check(f"SCHP {nm}: never more than 3 dB up or down", np.max(np.abs(pi - po)) < 3.3,
               f"{np.max(po - pi):+.1f} / {np.min(po - pi):+.1f} dB")
         lv = 10 * np.log10(np.mean(10 ** (po / 10)) / np.mean(10 ** (pi / 10)))

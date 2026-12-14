@@ -16,7 +16,7 @@
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
 ;   LCMP: lo = low-pass(x) at the SCHP frequency, per channel; x' = x + K lo before
 ;   the gain (K = gL - 1, so the high band passes and the low band is at gL; K 0 is
-;   the input word exactly). el follows |lo of (L + R)/2| (20 ms / 250 ms).
+;   the input word exactly). el follows |lo of (L + R)/2| (5 ms / 250 ms).
 ; Per block:
 ;   es  += (e - es) * (rising ? 0.25 s : 1.6 s)          AUTO's slow follower
 ;   KREL = for a note, tempo24 x its factor x 4; AUTO its own coefficient
@@ -25,7 +25,7 @@
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
 ;   G    = 2^(32 (mk32 - gr32 - 3/32))                   gain / 8, exp2 table, normf
 ;   LCMP: av follows log2(el)/32 (2 s, held while el is 12 dB or more under it);
-;   gL = 2^(32 v), v 3:1 around av both ways, +-3 dB (below); K = 0 when
+;   gL = 2^(32 (m - gr)): gr 3:1 from av - 3 dB, at most 3 dB, m its running level; K = 0 when
 ;   LCMP is OFF or SCHP is OFF; K ramps, its last 16 LSB snapped.
 ;
 ; Levels and gains are in log2 / 32, so -32..0 octaves fit a fraction. The
@@ -44,6 +44,7 @@
 ;   $21 L x1  $22 L x2  $23 L lo (y1)  $24 L y2
 ;   $25 R x1  $26 R x2  $27 R lo (y1)  $28 R y2
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
+;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
 ; Every Tcc reads the compare directly above it, with only moves between.
@@ -395,37 +396,41 @@ proc:
         move    y1,a
         mac     x1,y0,a
         move    a,x:(r7+$29)
-; the low band's gain v (log2 / 32, + boosts), d = Ll32 - av:
-;   d -= T[138] (the centre, 0.75 dB over av)
-;   v = min(clamp(-2/3 d, -T[139], T[139]), max(0, (d + T[140]) / 2))
-; 3:1 around its own level both ways, at most 3 dB; under it the boost tapers
-; to 0 at 12 dB down, where av holds (a break), so tails are not pumped up.
+; the low band's gain v (log2 / 32), d = Ll32 - av:
+;   gr = clamp((d - T[138]) * 2/3, 0, T[139])     3:1 from 3 dB under av, at most 3 dB, at once
+;   m += (gr - m) * av's coefficient               the make-up: gr's running level (2 s, held with av)
+;   v  = m - gr                                    so the bass keeps its level, and a note never
+;                                                  starts on a boost (m moves slowly)
+        move    y0,x:(r7+$2e)           ; this block's coefficient, 0 while av holds
         move    a,x0
         move    x:(r7+$2b),a
         sub     x0,a
         move    p:(r5)+,x0
         sub     x0,a
-        move    a,x1                    ; d
-        move    a,x0
-        move    #>$aaaaab,y1            ; -2/3
-        mpy     x0,y1,a
-        move    p:(r5)+,x0              ; 3 dB
-        cmp     x0,a
-        tgt     x0,a
-        move    x0,b
-        neg     b
-        cmp     b,a
-        tlt     b,a
-        move    a,y0                    ; v1
-        move    x1,a
-        move    p:(r5),x0               ; 12 dB
-        add     x0,a
-        asr     #$1,a,a
         move    #>$000000,x0
         tlt     x0,a
-        move    y0,x0
+        move    a,x0
+        move    #>$555555,y1
+        mpy     x0,y1,a
+        move    p:(r5),x0
         cmp     x0,a
-        tgt     x0,a                    ; v
+        tgt     x0,a                    ; gr
+        move    a,y1
+        move    x:(r7+$2f),x0           ; m
+        sub     x0,a
+        move    a,x1
+        move    x:(r7+$2e),y0
+        move    x0,a
+        mac     x1,y0,a
+        move    a,x:(r7+$2f)
+        move    a,x0
+        move    #>$600000,y0            ; 3/4: the make-up is 1.5 m, since the loud notes carry the level
+        mpy     x0,y0,a
+        asl     #$1,a,a
+        sub     y1,a                    ; v = 1.5 m - gr
+        move    p:(r5),x0
+        cmp     x0,a
+        tgt     x0,a                    ; at most +3 dB
 ; gL = 2^(32 v): 2^(f - 1) at f = 32 v + 1/2 from the exp2 table is gL / sqrt 2
         asl     #$5,a,a
         move    #>$400000,x0

@@ -17,10 +17,12 @@ Page 1 keeps slots 2 and 5 (the right-hand column) free for a gain-reduction bar
 base can draw one; r7 $13 holds the gain reduction for it.
 
 LCMP splits the audio at the SCHP frequency (low = a Butterworth low-pass, high = the rest, so the
-two always sum to the input) and levels the low band alone, 3:1 around its own running level both
-ways, at most 3 dB up or down: loud notes come down, quiet ones up, and the bass keeps its level.
-The running level holds while the bass is 12 dB or more under it (the boost fades out on the way),
-so a drop after a break meets the level of the part before it. OFF, or SCHP OFF, is the input word exactly.
+two always sum to the input) and compresses the low band alone: 3:1 from 3 dB under its own
+running level, at most 3 dB, quick (5 ms), with a slow make-up (the reduction's own running level)
+that gives the level back (1.5 x, since the loud notes carry the level), so loud notes come down,
+quiet ones up, and the bass keeps its loudness (a steady drone comes out about 1 dB up).
+The running level and the make-up hold while the bass is 12 dB or more under it (a break), so a
+drop meets the level of the part before it. OFF, or SCHP OFF, is the input word exactly.
 
 The ptable holds the attack, release and ratio constants, the five detector high-pass
 filters, and the log2 and exp2 interpolation tables. Everything below is generated here,
@@ -38,11 +40,10 @@ AUTO_FAST_S = 0.08                           # AUTO's fast follower
 RATIOS = (1.5, 2.0, 4.0, 10.0)
 SCHP_HZ = (None, 60.0, 150.0, 250.0, 500.0)
 # LCMP, the low band's own mild compressor (no knobs; split at the SCHP frequency, off with SCHP OFF)
-LC_ATK_S, LC_REL_S = 0.02, 0.25          # its peak follower, per sample
+LC_ATK_S, LC_REL_S = 0.005, 0.25          # its peak follower, per sample
 LC_RISE_S, LC_FALL_S = 2.0, 2.0           # the low band's running level, per block (fs / 16)
-LC_RANGE_DB = 3.0                        # 3:1 around that level, at most this far up or down
-LC_CENTRE_DB = 0.75                      # the level it levels to, over the running level: the loud notes
-                                         # carry most of the energy, so the bass keeps its loudness
+LC_THRESH_DB = -3.0                      # 3:1 from this far under that level ...
+LC_CAP_DB = 3.0                          # ... at most this much; a slow make-up (gr's running level) gives it back
 LC_HOLD_BELOW_DB = 12.0                  # this far under its running level, the level holds (a break)
 LC_START_DBFS = -18.0                    # the running level at init (engine.asm, init)
 
@@ -111,10 +112,9 @@ TABLE += tuple(
        q23(1.0 - math.exp(-16.0 / (LC_RISE_S * FS))),             # 135 running level, rising
        q23(1.0 - math.exp(-16.0 / (LC_FALL_S * FS))),             # 136 falling
        q23(db32(-LC_HOLD_BELOW_DB)),                              # 137 hold this far under
-       q23(db32(LC_CENTRE_DB)),                                   # 138 centre
-       q23(db32(LC_RANGE_DB)), q23(db32(LC_HOLD_BELOW_DB))]       # 139 range, 140 boost taper
+       q23(db32(LC_THRESH_DB)), q23(db32(LC_CAP_DB))]             # 138 threshold, 139 cap
 )
-assert len(TABLE) == LC_BASE + 8
+assert len(TABLE) == LC_BASE + 7
 LC_START = q23(db32(LC_START_DBFS))
 assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
 
@@ -160,7 +160,11 @@ MODULE = Module(
               doc="parallel mix: 0 = the dry track exactly, 127 = compressed only"),
         Param(b"SAT", 0, 128, True, P,
               doc="soft saturation after the compressor; 0 = off"),
-        Param(b"LCMP", 0, 2, True, S, labels=("OFF", "ON"),
+        # Drawn as stock's horizontal two-state switch (AMP SETUP's SYNC) with stock's OFF / ON
+        # words (sdk/machines/octatrack/include/modwerk_page.h), not the CHORUS.TAPS select the
+        # builder gives every STEPPED slot, which draws two values as a circle.
+        Param(b"LCMP", 0, 2, True, Formatter.INHERIT, labels=("OFF", "ON"),
+              formatter_word=0x4003c14c, widget_word=0x40046f10, word_12a=0,
               doc="evens out the bass below SCHP on its own, against its running level; needs SCHP on"),
         Param(),
     ),
