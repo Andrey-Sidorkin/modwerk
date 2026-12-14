@@ -152,7 +152,9 @@ MODULE = Module(
         Param(b"REL", 6, 7, True, W, labels=("1/32", "1/16", "1/8", "1/4", "1/2", "1BAR", "AUTO"),
               doc="release: a note at the project tempo, or AUTO (fast after short peaks, slower after long ones)"),
         Param(),
-        Param(b"RAT", 2, 4, True, S, labels=("1.5", "2", "4", "10"),
+        # Stock's 3-4 position switch (SRC SETUP's LOOP, modwerk_page.h): seen on the MKII as a
+        # horizontal four-position switch. CHORUS.TAPS' five-tick dial stopped 10:1 at two o'clock.
+        Param(b"RAT", 2, 4, True, S, labels=("1.5", "2", "4", "10"), widget_word=0x40046c28,
               doc="ratio above the threshold: 1.5:1, 2:1, 4:1 or 10:1"),
         Param(b"SCHP", 0, 5, True, S, labels=("OFF", "60", "150", "250", "500"),
               doc="detector high-pass in Hz: the bass below it does not push the compressor"),
