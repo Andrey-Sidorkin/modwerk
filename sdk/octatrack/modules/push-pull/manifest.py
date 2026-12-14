@@ -19,10 +19,11 @@ from pathlib import Path
 from runpy import run_path
 
 from remix.schema import (Category, Proof, BusRole, DspSection, Formatter, Gate, Harness, Kind,
-                          MenuEntry, Module, Param, YBase)
+                          Linked, MenuEntry, Module, Param, YBase)
 
 _T = run_path(str(Path(__file__).with_name("tables.py")))
-P, S, W, B = Formatter.PLAIN, Formatter.STEPPED, Formatter.WIDE_STEPPED, Formatter.BIPOLAR
+P, S, B = Formatter.PLAIN, Formatter.STEPPED, Formatter.BIPOLAR
+_UI = "push_pull_ui"
 BLANK = Param(b"", 0, 128, active=False, formatter=P)
 
 MODULE = Module(
@@ -47,7 +48,10 @@ MODULE = Module(
         BLANK,
         Param(b"LBA", 0, 128, active=True, formatter=P,
               doc="Low boost and cut together, even in dB along the knob: flat at 0, about +6.5 dB at 64, +11.5 dB at the corner with a -5 dB dip above at 127"),
-        Param(b"KPS", 4, 7, active=True, formatter=W, labels=_T["KPS_NAMES"],
+        # Stock's rotary switch like CPS beside it, with seven positions (ui.s): stock's
+        # switch draws five, the labelled dial looked different from CPS.
+        Param(b"KPS", 4, 7, active=True, formatter=Formatter.INHERIT, labels=_T["KPS_NAMES"],
+              formatter_word=(_UI, "pp_kps_fmt"), widget_word=(_UI, "pp_kps_widget"), word_12a=0,
               doc="High peak in kHz: 3, 4, 5, 8, 10, 12 or 16; the shelf cut above it follows"),
         Param(b"HQ", 64, 128, active=True, formatter=P,
               doc="The high peak's width: sharp at 0, broad at 127"),
@@ -77,6 +81,8 @@ MODULE = Module(
         gate_label=None,
         ptable=_T["TABLE"],
     ),
+
+    linked=(Linked(_UI, "modules/push-pull/ui.s", cpu="5475", dram=True),),
 
     harness=Harness(layout_char=None, is_server=False),
 
