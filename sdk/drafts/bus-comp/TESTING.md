@@ -27,7 +27,10 @@ Unit: the author's Octatrack MKII, OS 1.40C. Every run was a RAM trial, rolled b
 | 8 Soak | passed |
 | 9 Cost on the unit | passed on bank M (see Performance); on bank D its pattern 1 was already at 98.7 % of a frame with stock alone, so one reading crossed 100 % and the run refused it |
 | 10 Put back | passed |
-| 11 Agent by hand, 12 Submitter's own stage | not run yet |
+| 11 Agent by hand | screens done, USB audio not run (below) |
+| 12 Submitter's own stage | not run yet |
+
+**Step 11 by hand** (package `e9691c1f`, declaring 236 cycles, twin `355cfdfa`, a 120 s RAM trial, 14 December 2026): the trial's own pick (`--pick T1:FX1:BUS COMP`) did not take (#2550), so BUS COMP was picked by the README's steps over the panel: T1, FUNC + FX1, LEVEL to BUS COMP (the last row of the chooser), YES. The SETUP page shows RAT (a four-position switch on 4), SCHP (the select icon), MIX, SAT and LCMP (a two-position switch on OFF); FX1 shows THRS, MKUP, ATK and REL with the right-hand column empty, and the footer FX1›BUS COMP. All as the README says. MAIN and CUE over USB: not recorded, since USB Audio was not installed beside it in this trial.
 
 The first twin boot did not come back on USB (the unit played on, the computer did not see it); a power cycle and a second boot worked.
 
