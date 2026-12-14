@@ -7,33 +7,16 @@
     <filter id="sleeve-grain-bus-comp" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="92" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.118  0 0 0 0 0.11  0 0 0 0 0.102  0.2 0 0 0 -0.055"/></filter>
   </defs>
   <g filter="url(#sleeve-cut-bus-comp)">
-    <rect class="k" x="56" y="96" width="10" height="44" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="74" y="40" width="10" height="54" rx="4"/>
-    <rect class="k" x="74" y="86" width="10" height="54" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="92" y="70" width="10" height="30" rx="4"/>
-    <rect class="k" x="92" y="92" width="10" height="48" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="110" y="24" width="10" height="73" rx="4"/>
-    <rect class="k" x="110" y="89" width="10" height="51" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="128" y="58" width="10" height="44" rx="4"/>
-    <rect class="k" x="128" y="94" width="10" height="46" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="146" y="88" width="10" height="18" rx="4"/>
-    <rect class="k" x="146" y="98" width="10" height="42" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="164" y="32" width="10" height="68" rx="4"/>
-    <rect class="k" x="164" y="92" width="10" height="48" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="182" y="66" width="10" height="37" rx="4"/>
-    <rect class="k" x="182" y="95" width="10" height="45" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="200" y="50" width="10" height="55" rx="4"/>
-    <rect class="k" x="200" y="97" width="10" height="43" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="218" y="28" width="10" height="69" rx="4"/>
-    <rect class="k" x="218" y="89" width="10" height="51" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="236" y="78" width="10" height="20" rx="4"/>
-    <rect class="k" x="236" y="90" width="10" height="50" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="254" y="44" width="10" height="53" rx="4"/>
-    <rect class="k" x="254" y="89" width="10" height="51" rx="4"/>
-    <rect fill="url(#sleeve-ht-bus-comp)" x="272" y="62" width="10" height="26" rx="4"/>
-    <rect class="k" x="272" y="80" width="10" height="60" rx="4"/>
-    <path class="k" d="M54 150C84 140 104 140 134 150S184 160 214 150S264 140 288 150V158C264 148 244 148 214 158S164 168 134 158S84 148 54 158Z"/>
-    <path class="s" d="M48 66Q170 84 292 66A6 6 0 0 1 292 78Q170 96 48 78A6 6 0 0 1 48 66Z"/>
+    <path d="M-140 6 Q-122.5 18 -105 6 Q-87.5 -6 -70 6 Q-52.5 18 -35 6 Q-17.5 -6 0 6 Q17.5 18 35 6 Q52.5 -6 70 6 C110 6 106 68 142 68" fill="none" stroke="#1e1c1a" stroke-width="16" stroke-linecap="round"/>
+    <path d="M-140 44 Q-122.5 62 -105 44 Q-87.5 26 -70 44 Q-52.5 62 -35 44 Q-17.5 26 0 44 Q17.5 62 35 44 Q52.5 26 70 44 C110 44 106 80 142 80" fill="none" stroke="url(#sleeve-ht-bus-comp)" stroke-width="13" stroke-linecap="round"/>
+    <path d="M-140 84 Q-122.5 92 -105 84 Q-87.5 76 -70 84 Q-52.5 92 -35 84 Q-17.5 76 0 84 Q17.5 92 35 84 Q52.5 76 70 84 C110 84 106 92 142 92" fill="none" stroke="#1e1c1a" stroke-width="22" stroke-linecap="round"/>
+    <path d="M-140 122 Q-122.5 136 -105 122 Q-87.5 108 -70 122 Q-52.5 136 -35 122 Q-17.5 108 0 122 Q17.5 136 35 122 Q52.5 108 70 122 C110 122 106 104 142 104" fill="none" stroke="#1e1c1a" stroke-width="11" stroke-linecap="round"/>
+    <rect class="k" x="136" y="64" width="304" height="8" rx="4"/>
+    <rect class="k" x="136" y="76" width="304" height="8" rx="4"/>
+    <rect class="k" x="136" y="88" width="304" height="8" rx="4"/>
+    <rect class="k" x="136" y="100" width="304" height="8" rx="4"/>
+    <path class="s" d="M130 22 H182 V60 Q156.0 66 130 60 Z"/>
+    <path class="s" d="M130 152 H182 V112 Q156.0 106 130 112 Z"/>
   </g>
   <rect x="-270" y="-39" width="840" height="250" filter="url(#sleeve-grain-bus-comp)"/>
 </svg>
