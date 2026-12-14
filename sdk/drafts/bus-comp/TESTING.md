@@ -39,7 +39,22 @@ Not tested: no side-by-side comparison of stock flows with and without the modul
 
 Offline, on the DSP host (`verify.py`, all gates pass on `d47ab996f`): the compression curve for every ratio, attack and release; SCHP OFF passes the detector exactly; MIX 0 is the dry track exactly; silence stays silent; SAT 127 gives 2 to 8 % distortion at −12 dBFS; a 15 + 1 frame block split compresses the same as 16 (0.001 dB); LCMP OFF and SCHP OFF are exact, a steady bass keeps its level within 1.5 dB, a decaying riff's notes come closer by at least 1 dB without losing body or level, 2 kHz passes within 0.2 dB, and a steady 40 Hz tone stays under 0.4 % distortion.
 
-`npm run fx:audit`: not run.
+`npm run fx:audit` (14 December 2026): its signals rendered through the draft's engine in `dsp_host` at the dearest settings (THRS −40, RAT 10, ATK 0.1, REL AUTO, MKUP +15, SCHP 500, MIX 64, SAT 127, LCMP ON). No check failed:
+
+| Signal | Out dBFS | Harmonics dBc | Aliasing dBc | Residual dBc | DC dBFS | Rails |
+|---|---:|---:|---:|---:|---:|---:|
+| 1100 Hz −12 | −15.7 | −59.2 | −81.2 | −77.1 | −127.4 | 0 |
+| 1100 Hz −1 | −6.2 | −65.3 | −89.5 | −85.5 | −129.7 | 0 |
+| 2701 Hz −12 | −15.7 | −60.1 | −77.7 | −85.9 | −135.2 | 0 |
+| 2701 Hz −1 | −6.3 | −66.0 | −86.2 | −94.4 | −134.5 | 0 |
+| 5301 Hz −12 | −15.7 | −60.2 | −88.2 | −81.0 | −135.1 | 0 |
+| 5301 Hz −1 | −6.3 | −66.3 | −96.8 | −89.5 | −135.5 | 0 |
+| 9102 Hz −12 | −15.7 | < −140 | −60.2 | −81.2 | −135.1 | 0 |
+| 9102 Hz −1 | −6.3 | < −140 | −66.3 | −89.7 | −135.5 | 0 |
+
+- DC: −60 dBFS in gives −49.6 dBFS after 1.5 s alone (limit −45) and −63.9 dBFS under a tone.
+- After the input stops: 1 LSB of activity (peak −126.4 dBFS), a note, not a failure.
+- Aliasing is the saturator's at SAT 127; at SAT 0 there is no waveshaper in the path.
 
 ## Performance
 
@@ -50,6 +65,12 @@ On the unit (`device:price --curve T1,T3,T6,T7`, twin `355cfdfa`, bank M, packag
 - Instance curve on the grid-recorded medium pattern (97 to 102 % of a frame with stock alone): first 0.1, each 0.1.
 - Admission: alone on the empty pattern, longest frame 50.8 %; on the medium pattern 95.8 %; no dropped render, no stall.
 
-Offline: 211 instructions a sample at its dearest settings (`dsp_host -meter`); declared as 212 executed cycles.
+Offline (`evidence/performance.json`, `npm run perf:audit -- check` passes, stamped):
 
-`evidence/performance.json` and `evidence/cpu-price.json`: not written yet.
+| Check | Result |
+|---|---|
+| Cycles | per-sample loop 191 words (`cycle_count.py`); measured 211.31 a sample unsplit, 235.62 worst with a trig split (`dsp_host -meter`, defaults and dearest, 32 renders); 4 a core = 764 of 3120 |
+| Against stock | COMPRESSOR 67.44 (3.49x, justified in the record), SPRING REV 257.50, DJ EQ 293.38, the dearest: `benchmark_stock_dsp.py` on the author's OS 1.40C image |
+| Stress | eight instances, four a core, eight stems and trig splits, all twelve slots locked each sixteenth plus three LFOs, `-guard -guard-shared -dirty`, 2 s and a 2 s tail: exit 0, no stray write, no clobber, no hang; per-core peak 918.2 a sample |
+
+The trial packages declared 212 executed cycles (the unsplit figure); a release declares at least 236, the worst with a split. `evidence/cpu-price.json`: not written yet (the unit readings above are from `device:price` without `--write`).
