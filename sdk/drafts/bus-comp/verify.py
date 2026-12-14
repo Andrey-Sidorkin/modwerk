@@ -359,8 +359,8 @@ def main():
     for sat in (64, 127):
         L, _ = render(x, x, knobs(THRS=40, SAT=sat))
         print(f"    SAT {sat} at -12 dBFS: THD {100 * thd(L):.2f} %, level {db(peak(L)) - db(peak(x)):+.2f} dB")
-    L, _ = render(x, x, knobs(THRS=40, SAT=64))
-    check("SAT 64 is audible at -12 dBFS (THD over 1 %)", thd(L) > 0.01, f"{100 * thd(L):.2f} %")
+    L, _ = render(x, x, knobs(THRS=40, SAT=127))
+    check("SAT 127 is audible at -12 dBFS (THD 2 to 8 %)", 0.02 < thd(L) < 0.08, f"{100 * thd(L):.2f} %")
 
     lcmp(render)
 

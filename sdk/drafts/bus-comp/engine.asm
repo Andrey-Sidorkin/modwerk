@@ -297,13 +297,15 @@ proc:
         sub     x0,a
         asr     #$4,a,a
         move    a,x:(r7+$10)
-; SAT, slot 9 (r6+$d bits 8-15): S = w + w/128, the driven branch's share
+; SAT, slot 9 (r6+$d bits 8-15): S = (w + w/128) / 2, the driven branch's share
+; (at most half: the full branch at 127 was too much drive)
         move    x:(r6+$d),a
         and     #>$7f00,a
         asl     #$8,a,a
         move    a1,x0
         asr     #$7,a,a
         add     x0,a
+        asr     #$1,a,a
         move    x:(r7+$11),x0
         sub     x0,a
         asr     #$4,a,a
