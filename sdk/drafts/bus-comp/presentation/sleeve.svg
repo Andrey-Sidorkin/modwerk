@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -39 700 250" preserveAspectRatio="xMidYMid slice">
+<style>.k{fill:#1e1c1a}.s{fill:#e0543a;mix-blend-mode:multiply}.p{fill:#cfc6b5}</style>
+<rect class="p" x="-200" y="-39" width="700" height="250"/>
+<defs>
+    <pattern id="sleeve-ht-bus-comp" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle class="k" cx="2.5" cy="2.5" r="1.5"/></pattern>
+    <filter id="sleeve-cut-bus-comp" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="31"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+    <filter id="sleeve-grain-bus-comp" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="92" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.118  0 0 0 0 0.11  0 0 0 0 0.102  0.2 0 0 0 -0.055"/></filter>
+  </defs>
+  <g filter="url(#sleeve-cut-bus-comp)">
+    <rect class="k" x="56" y="96" width="10" height="44" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="74" y="40" width="10" height="54" rx="4"/>
+    <rect class="k" x="74" y="86" width="10" height="54" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="92" y="70" width="10" height="30" rx="4"/>
+    <rect class="k" x="92" y="92" width="10" height="48" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="110" y="24" width="10" height="73" rx="4"/>
+    <rect class="k" x="110" y="89" width="10" height="51" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="128" y="58" width="10" height="44" rx="4"/>
+    <rect class="k" x="128" y="94" width="10" height="46" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="146" y="88" width="10" height="18" rx="4"/>
+    <rect class="k" x="146" y="98" width="10" height="42" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="164" y="32" width="10" height="68" rx="4"/>
+    <rect class="k" x="164" y="92" width="10" height="48" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="182" y="66" width="10" height="37" rx="4"/>
+    <rect class="k" x="182" y="95" width="10" height="45" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="200" y="50" width="10" height="55" rx="4"/>
+    <rect class="k" x="200" y="97" width="10" height="43" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="218" y="28" width="10" height="69" rx="4"/>
+    <rect class="k" x="218" y="89" width="10" height="51" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="236" y="78" width="10" height="20" rx="4"/>
+    <rect class="k" x="236" y="90" width="10" height="50" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="254" y="44" width="10" height="53" rx="4"/>
+    <rect class="k" x="254" y="89" width="10" height="51" rx="4"/>
+    <rect fill="url(#sleeve-ht-bus-comp)" x="272" y="62" width="10" height="26" rx="4"/>
+    <rect class="k" x="272" y="80" width="10" height="60" rx="4"/>
+    <path class="k" d="M54 150C84 140 104 140 134 150S184 160 214 150S264 140 288 150V158C264 148 244 148 214 158S164 168 134 158S84 148 54 158Z"/>
+    <path class="s" d="M48 66Q170 84 292 66A6 6 0 0 1 292 78Q170 96 48 78A6 6 0 0 1 48 66Z"/>
+  </g>
+  <rect x="-270" y="-39" width="840" height="250" filter="url(#sleeve-grain-bus-comp)"/>
+</svg>
