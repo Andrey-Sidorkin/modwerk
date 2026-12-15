@@ -187,7 +187,9 @@ MODULE = Module(
     # bc_meter.s). The package must require the base's programs feature (loader ABI 9), as Scat Johnson's:
     #   python3 -B sdk/runtime/loader/abi9.py bus-comp.mwrm -o bus-comp-stream.mwrm --requires programs
     # module:dev does not, so try that file with npm run device -- try. Measured on the MKII twin 355cfdfa,
-    # 15 Dec 2026: 3.1-4.8 dB on T8 at THRS -16, MKUP 0 and +12 alike.
+    # 15 Dec 2026: T8 FX2 3.1-4.8 dB at THRS -16, MKUP 0 and +12 alike; T1 FX2 (core 1) 3.0 / 2.9 dB;
+    # T8 FX1 with stock COMPRESSOR in FX2 1.7 / 3.3 dB; no crash, stall, freeze or skipped track. A slot a Part
+    # brings gets no lane (dotted outline): pick BUS COMP again.
     linked=(Linked("bus-comp", "modules/bus-comp/bc_meter.s", cpu="5475", dram=True),),
 
     harness=Harness(layout_char=None, is_server=False),
