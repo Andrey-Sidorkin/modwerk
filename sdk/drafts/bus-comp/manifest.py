@@ -115,6 +115,23 @@ TABLE += tuple(
        q23(db32(LC_THRESH_DB)), q23(db32(LC_CAP_DB))]             # 138 threshold, 139 cap
 )
 assert len(TABLE) == LC_BASE + 7
+# SAT's make-up: d(P) = 1 - RMS out / RMS in of the driven branch, (z - z^3/3) / 4 with z = clip(4 y),
+# for a sine of peak P into the saturator, P = 3 dB steps from -48 dB (y itself clips at 0 dBFS)
+SC_BASE = LC_BASE + 7                        # 140
+SC_EASE_S = 0.05
+
+
+def sat_loss(peak_db):
+    n = 4096
+    y = [max(-1.0, min(1.0, 10 ** (peak_db / 20) * math.sin(2 * math.pi * (i + 0.5) / n))) for i in range(n)]
+    z = [max(-1.0, min(1.0, 4 * v)) for v in y]
+    d = [(v - v ** 3 / 3) / 4 for v in z]
+    return 1.0 - math.sqrt(sum(v * v for v in d) / sum(v * v for v in y))
+
+
+TABLE += tuple(q23(min(0.95, 1.15 * sat_loss(6.0206 * (i / 2 - 8)))) for i in range(19))   # 140..158
+SC_EASE = q23(1.0 - math.exp(-16.0 / (SC_EASE_S * FS)))
+assert f"#>${SC_EASE:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read(), f"{SC_EASE:06x}"
 LC_START = q23(db32(LC_START_DBFS))
 assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
 
