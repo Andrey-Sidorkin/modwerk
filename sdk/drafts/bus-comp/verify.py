@@ -372,6 +372,21 @@ def main():
         print(f"    SAT {sat} at -12 dBFS: THD {100 * thd(L):.2f} %, level {db(peak(L)) - db(peak(x)):+.2f} dB")
     L, _ = render(x, x, knobs(THRS=40, SAT=127))
     check("SAT 127 is audible at -12 dBFS (THD 2 to 8 %)", 0.02 < thd(L) < 0.08, f"{100 * thd(L):.2f} %")
+    # SAT's make-up: SAT changes the tone, not the level (15 Dec 2026: SAT 127 was up to 4 dB quieter
+    # with MKUP up). Band-limited noise, crest about 12 dB like a mix, at three levels into the saturator.
+    rng = np.random.default_rng(7)
+    nz = np.convolve(rng.standard_normal(2 * FS), np.ones(8) / 8, "same")
+    nz /= np.abs(nz).max()
+    rms = lambda v: np.sqrt(np.mean(np.asarray(v, float) ** 2))  # noqa: E731
+    worst = 0.0
+    for lvl, mk in ((-12, 5), (-6, 11), (-6, 17)):
+        x = np.array(q23(nz * 10 ** (lvl / 20)))
+        L0, _ = render(x, x, knobs(THRS=40, MKUP=mk))
+        L1, _ = render(x, x, knobs(THRS=40, MKUP=mk, SAT=127))
+        k = len(L0) // 4
+        worst = max(worst, abs(db(rms(L1[k:])) - db(rms(L0[k:]))))
+    check("SAT 127 keeps the level: RMS within 1 dB of SAT 0 (noise, MKUP 0 to +12)", worst < 1.0,
+          f"worst {worst:.2f} dB")
 
     lcmp(render)
 

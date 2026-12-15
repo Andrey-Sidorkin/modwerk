@@ -13,6 +13,7 @@
 ;   G, M, S ramp towards their per-block targets (no block-rate steps)
 ;   y    = clip(x * G * 8);  z = clip(4 y)              gain, then +12 dB into the saturator
 ;   w    = y + S ((z - z^3/3) / 4 - y)                   SAT blends the driven branch in
+;   w   *= m                                            SAT's make-up: the level SAT takes, back
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
 ;   LCMP: lo = low-pass(x) at the SCHP frequency, per channel; x' = x + K lo before
 ;   the gain (K = gL - 1, so the high band passes and the low band is at gL; K 0 is
@@ -24,6 +25,9 @@
 ;   L32  = log2(lev) / 32                                clb, normf, table
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
 ;   G    = 2^(32 (mk32 - gr32 - 3/32))                   gain / 8, exp2 table, normf
+;   m    = 1 + u + u^2 + u^3 (~ 1 / (1 - u)), u = S d(Ly), Ly = L32 + mk32 - gr32 the level into
+;          the saturator, d(Ly) = 1 - its RMS out / in at that peak (T[SC_BASE], 3 dB steps,
+;          interpolated); kept / 2 at $30 and eased towards over 50 ms, so the level stays
 ;   LCMP: av follows log2(el)/32 (2 s, held while el is 12 dB or more under it);
 ;   gL = 2^(32 (m - gr)): gr 3:1 from av - 3 dB, at most 3 dB, m its running level; K = 0 when
 ;   LCMP is OFF or SCHP is OFF; K ramps, its last 16 LSB snapped.
@@ -45,6 +49,7 @@
 ;   $25 R x1  $26 R x2  $27 R lo (y1)  $28 R y2
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
+;   $30 SAT's make-up / 2 (starts at 1/2: unity)  $31 L32 this block
 ; The meter: gr32 >> 7 goes out every call through the stream (the slot record's word 2).
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
@@ -61,6 +66,8 @@ init:
 bc_zeroend:
         move    #>$f40a83,x0            ; -18 dBFS in log2 / 32 (manifest.py LC_START)
         move    x0,x:(r7+$29)
+        move    #>$400000,x0            ; SAT's make-up starts at unity
+        move    x0,x:(r7+$30)
         rts
 
 proc:
@@ -235,6 +242,7 @@ proc:
         move    x:(r7+$16),b
         asl     #$12,b,b                ; c / 32
         add     b,a                     ; L32
+        move    a,x:(r7+$31)
 ; ---- gr32 = max(0, L32 - thr32) * slope ------------------------------------
         move    x:(r7+$17),x0
         sub     x0,a
@@ -312,6 +320,57 @@ proc:
         sub     x0,a
         asr     #$4,a,a
         move    a,x:(r7+$12)
+; ---- SAT's make-up, per block: m / 2 = (1 + u + u^2 + u^3) / 2, u = S d(Ly) -----
+; Ly = L32 + mk32 - gr32; v = Ly + 8/32 in [0, 18/64): d = T[SC_BASE 140 + 64 v], interpolated
+        move    x:(r7+$31),a
+        move    x:(r7+$18),x0
+        add     x0,a                    ; + mk32 - 3/32
+        move    x:(r7+$13),x0
+        sub     x0,a                    ; - gr32
+        add     #>$2c0000,a             ; + 3/32 + 8/32
+        move    #>$000000,x0
+        cmp     x0,a
+        tlt     x0,a
+        move    #>$23ffff,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    a1,x1
+        asr     #$11,a,a                ; idx 0..17, 3 dB a step from -48 dB
+        add     #>$00008c,a             ; SC_BASE 140
+        move    a1,n5
+        move    x1,a
+        and     #>$1ffff,a
+        asl     #$6,a,a                 ; frac
+        move    r4,r5
+        move    a,x0
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,y0
+        move    p:(r5),b
+        move    y0,a
+        sub     a,b
+        move    b,y1
+        mpy     x0,y1,a
+        add     y0,a                    ; d
+        move    a,x0
+        move    x:(r7+$11),y1           ; S
+        mpy     x0,y1,a                 ; u = S d
+        move    a,x0
+        move    a,y1
+        mpy     x0,x0,b                 ; u^2
+        add     b,a
+        move    b,y0
+        mpy     y1,y0,b                 ; u^3
+        add     b,a
+        asr     #$1,a,a
+        add     #>$400000,a             ; target m / 2
+        move    x:(r7+$30),x0
+        sub     x0,a
+        move    a,x1
+        move    #>$00ece9,y0            ; 50 ms at the block rate (manifest.py SC_EASE)
+        move    x0,a
+        mac     x1,y0,a
+        move    a,x:(r7+$30)
 ; ---- LCMP, per block ----------------------------------------------------------
 ; the low-pass at the SCHP frequency, T[LP_BASE 108 + 5 idx]
         move    x:(r7+$2a),a
@@ -633,6 +692,10 @@ proc:
         mpy     x1,y0,a
         asl     #$1,a,a
         add     y1,a                    ; wet = y + S (driven - y)
+        move    a,x1
+        move    x:(r7+$30),y0
+        mpy     x1,y0,a
+        asl     #$1,a,a                 ; wet x m, SAT's make-up
         move    x:(r0),b                ; dry
         sub     b,a
         asr     #$1,a,a
@@ -671,6 +734,10 @@ proc:
         mpy     x1,y0,a
         asl     #$1,a,a
         add     y1,a                    ; wet = y + S (driven - y)
+        move    a,x1
+        move    x:(r7+$30),y0
+        mpy     x1,y0,a
+        asl     #$1,a,a                 ; wet x m, SAT's make-up
         move    x:(r0+n0),b                ; dry
         sub     b,a
         asr     #$1,a,a
