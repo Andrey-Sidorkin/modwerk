@@ -732,7 +732,7 @@
       "author": "Andrey-Sidorkin",
       "sources": {
         "modules/push-pull/push-pull.asm": "df726a9120f7536483051579d0726c5b58449f94edf47b2f2d6405d6dc41e57f",
-        "modules/push-pull/manifest.py": "1ccc1b0ece8eee52a42f75f391e1830b6272679a2e526ab4cf0508ce3faf3d3a"
+        "modules/push-pull/manifest.py": "c79c4e145077074480c6bda5201576b164b0fa647c99c00d24b4cd1289d29040"
       },
       "fxId": 10,
       "words": 1442,

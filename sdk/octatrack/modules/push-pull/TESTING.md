@@ -84,3 +84,11 @@ Not tested.
 ## Screenshots (14 December 2026, MKII, development twin 355cfdfa, package 83cfa048, a 110 s trial)
 
 Read over USB with `device screen --png` and kept as captured (no edits): `media/push-pull-chooser.png` (FX1 SETUP list, PUSH PULL its last row), `media/push-pull-page.png` (FX1 page: CPS, LBA, KPS, HQ, HBA), `media/push-pull-setup.png` (FX1 SETUP: TUBE, OUT, DELTA). TUBE, OUT and DELTA sit on the SETUP page. A second FX1 press sent over USB left the FX1 page on screen; at the unit the author reports that a second FX1 press opens SETUP too (14 December 2026). The README and the access steps name both ways.
+
+## Personal build: KPS on stock's 7-position switch (15 December 2026)
+
+Personal branch `personal/andrey` only, not a Modwerk release. KPS (seven frequencies) now uses the stock 1.40C 7-position switch at `0x40047084` instead of the wide dial; the DSP code and every other control are unchanged. Package `1d3b286629ee54f0266d75573c53594437332292ac875507886b77b9c4bcf7db`.
+
+- ot_emu on twin `355cfdfa`: KPS drew the switch at 7:30 for 3 kHz, straight up for 8 kHz and 4:30 for 16 kHz, with the label under it, like CPS. On first entering the page both switches showed blank until turned (the same with the earlier package).
+- MKII, flashed base 0.8.6 `e05aee5b`: kept with the seven other modules (`card set 7, 8 modules saved, 8 live`); the set's trial logged no crash, stall, freeze or skipped track.
+- Not tested: the developer's look at KPS on the unit, listening, Part reload. The qualification hash was rehashed for this personal build without a new `device:qualify` run.
