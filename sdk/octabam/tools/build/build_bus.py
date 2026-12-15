@@ -889,7 +889,8 @@ def main():
                 # dial (B=0) while their A formatter still prints each label.
                 _count = _MODS[name].params[step_slot].count
                 wr32(clone_P + 0x0fa + step_slot * 4,
-                     0x40047254 if _count is not None and _count <= 5 else 0)
+                     0x40047254 if _count is not None and _count <= 5 else
+                     0x40047084 if _count == 7 else 0)  # stock's 7-position twin
             # ...and P+0x12a MUST BE ZERO for a stepped control. Surveyed all
             # 20 stepped params in stock FX2 (count < 128): every single one
             # has 0x12a = 0, no exceptions. MODE sits in slot 7 and inherited
