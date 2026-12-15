@@ -61,6 +61,10 @@ Developer's stage (14 December 2026, their MKII on the flashed base 0.8.6 e05aee
 
 Afterwards the developer power-cycled; the flashed base 0.8.6 started with no modules, as the Keeps on the twin replaced both set files. Their set was restored with `device set … --accept`: Arr Rows 0.2.0, Defrost 0.1.0, Mute Modes 0.2.5, Play Modes 0.2.1, SIDECHAIN COMP 0.2.2 (bound to e05aee5b), Smart Reload 0.1.0, Songbook 0.2.4 (603a2f3e) and PUSH PULL 83cfa048. Trial verdict: no crash, stall, freeze or skipped track; kept on the card, card set 8 modules saved, 8 live.
 
+## Recorded over USB (14 December 2026, MKII, development twin 355cfdfa, package 83cfa048, trials only)
+
+MAIN recorded over USB while the agent drove the knobs on a playing pattern. LBA from 0 to 80 raised the low end by 4.2 dB, and a further 80 by another 2.9 dB. OUT turned down 30 steps lowered the output by about 10.7 dB. DELTA with every boost and cut at 0 left -90 dB, i.e. nothing. No dropouts in any take. Not verified: a scene lock on LBA (the scripted scene step did not run). These measure levels, not the sound.
+
 ## Stock flows
 
 Not tested.
