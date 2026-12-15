@@ -91,4 +91,5 @@ Personal branch `personal/andrey` only, not a Modwerk release. KPS (seven freque
 
 - ot_emu on twin `355cfdfa`: KPS drew the switch at 7:30 for 3 kHz, straight up for 8 kHz and 4:30 for 16 kHz, with the label under it, like CPS. On first entering the page both switches showed blank until turned (the same with the earlier package).
 - MKII, flashed base 0.8.6 `e05aee5b`: kept with the seven other modules (`card set 7, 8 modules saved, 8 live`); the set's trial logged no crash, stall, freeze or skipped track.
-- Not tested: the developer's look at KPS on the unit, listening, Part reload. The qualification hash was rehashed for this personal build without a new `device:qualify` run.
+- The developer (MKII, same kept set, 15 December 2026) reported: "проверил KPS на приборе, всё ок" (KPS checked on the unit, all fine).
+- Not tested: Part reload with this build. The qualification hash was rehashed for this personal build without a new `device:qualify` run.
