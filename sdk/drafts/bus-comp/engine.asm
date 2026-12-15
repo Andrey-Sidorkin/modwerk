@@ -11,9 +11,10 @@
 ;   hp   = SCHP biquad(d)  (direct form I, coefficients /4; OFF is an exact wire)
 ;   e   += (|hp| - e) * (rising ? KATK : KREL)          the peak follower
 ;   G, M, S ramp towards their per-block targets (no block-rate steps)
-;   y    = clip(x * G * 8);  z = clip(4 y)              gain, then +12 dB into the saturator
-;   w    = y + S ((z - z^3/3) / 4 - y)                   SAT blends the driven branch in
-;   w   *= m                                            SAT's make-up: the level SAT takes, back
+;   y    = clip(x * G * 8)                              gain
+;   w    = y + S ((z - z^3/3) / 4 - h), z = clip(4 h)    SAT drives only h = y - lo, lo = one-pole(y)
+;                                                        at 150 Hz: the low end passes clean
+;   w    = lo + m (h + S (driven - h))                 SAT's make-up, on the band SAT drives
 ;   out  = dry + M * (w - dry)                          MIX 0 = the dry word exactly
 ;   LCMP: lo = low-pass(x) at the SCHP frequency, per channel; x' = x + K lo before
 ;   the gain (K = gL - 1, so the high band passes and the low band is at gL; K 0 is
@@ -50,6 +51,7 @@
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
 ;   $30 SAT's make-up / 2 (starts at 1/2: unity)  $31 L32 this block
+;   $32 L lo, $33 R lo (SAT's 150 Hz split)  $34 L h, $35 R h (scratch)
 ; The meter: gr32 >> 7 goes out every call through the stream (the slot record's word 2).
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
@@ -675,8 +677,15 @@ proc:
         mpy     y1,y0,a
         asl     #$3,a,a
         move    a,y1                    ; y = clip(x G)
+        move    x:(r7+$32),b           ; SAT leaves the low end alone: lo = one-pole(y) at 150 Hz
+        sub     b,a                     ; h = y - lo, the part SAT drives
+        move    a,x1
+        move    x1,x:(r7+$34)
+        move    #>$02b4de,y0            ; 150 Hz (manifest.py SAT_SPLIT)
+        mac     x1,y0,b                 ; lo += K (y - lo)
+        move    b,x:(r7+$32)
         asl     #$2,a,a
-        move    a,x0                    ; z = clip(4 x G): +12 dB into the saturator
+        move    a,x0                    ; z = clip(4 h): +12 dB into the saturator
         mpy     x0,x0,b                 ; z^2
         move    b,y0
         mpy     y0,x0,b                 ; z^3
@@ -686,17 +695,22 @@ proc:
         move    x0,a
         sub     b,a                     ; z - z^3/3, at most 2/3
         asr     #$2,a,a                 ; back down 12 dB: unity for small signals
-        sub     y1,a
+        move    x:(r7+$34),x1
+        sub     x1,a                    ; driven(h) - h
         asr     #$1,a,a
-        move    a,x1                    ; (driven - y) / 2
+        move    a,x1                    ; (driven - h) / 2
         move    x:(r7+$11),y0
         mpy     x1,y0,a
         asl     #$1,a,a
-        add     y1,a                    ; wet = y + S (driven - y)
+        move    x:(r7+$34),x1
+        add     x1,a                    ; hw = h + S (driven(h) - h)
         move    a,x1
         move    x:(r7+$30),y0
         mpy     x1,y0,a
-        asl     #$1,a,a                 ; wet x m, SAT's make-up
+        asl     #$1,a,a                 ; hw x m: SAT's make-up, on the band it drives
+        add     y1,a
+        move    x:(r7+$34),x1
+        sub     x1,a                    ; wet = lo + m hw (lo = y - h, untouched)
         move    x:(r0),b                ; dry
         sub     b,a
         asr     #$1,a,a
@@ -717,8 +731,15 @@ proc:
         mpy     y1,y0,a
         asl     #$3,a,a
         move    a,y1                    ; y = clip(x G)
+        move    x:(r7+$33),b           ; SAT leaves the low end alone: lo = one-pole(y) at 150 Hz
+        sub     b,a                     ; h = y - lo, the part SAT drives
+        move    a,x1
+        move    x1,x:(r7+$35)
+        move    #>$02b4de,y0            ; 150 Hz (manifest.py SAT_SPLIT)
+        mac     x1,y0,b                 ; lo += K (y - lo)
+        move    b,x:(r7+$33)
         asl     #$2,a,a
-        move    a,x0                    ; z = clip(4 x G): +12 dB into the saturator
+        move    a,x0                    ; z = clip(4 h): +12 dB into the saturator
         mpy     x0,x0,b                 ; z^2
         move    b,y0
         mpy     y0,x0,b                 ; z^3
@@ -728,17 +749,22 @@ proc:
         move    x0,a
         sub     b,a                     ; z - z^3/3, at most 2/3
         asr     #$2,a,a                 ; back down 12 dB: unity for small signals
-        sub     y1,a
+        move    x:(r7+$35),x1
+        sub     x1,a                    ; driven(h) - h
         asr     #$1,a,a
-        move    a,x1                    ; (driven - y) / 2
+        move    a,x1                    ; (driven - h) / 2
         move    x:(r7+$11),y0
         mpy     x1,y0,a
         asl     #$1,a,a
-        add     y1,a                    ; wet = y + S (driven - y)
+        move    x:(r7+$35),x1
+        add     x1,a                    ; hw = h + S (driven(h) - h)
         move    a,x1
         move    x:(r7+$30),y0
         mpy     x1,y0,a
-        asl     #$1,a,a                 ; wet x m, SAT's make-up
+        asl     #$1,a,a                 ; hw x m: SAT's make-up, on the band it drives
+        add     y1,a
+        move    x:(r7+$35),x1
+        sub     x1,a                    ; wet = lo + m hw (lo = y - h, untouched)
         move    x:(r0+n0),b                ; dry
         sub     b,a
         asr     #$1,a,a

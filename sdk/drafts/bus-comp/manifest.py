@@ -119,6 +119,8 @@ assert len(TABLE) == LC_BASE + 7
 # for a sine of peak P into the saturator, P = 3 dB steps from -48 dB (y itself clips at 0 dBFS)
 SC_BASE = LC_BASE + 7                        # 140
 SC_EASE_S = 0.05
+SAT_K = 1.0                                  # the make-up acts on the band SAT drives, so its own loss, unscaled
+SAT_SPLIT_HZ = 150.0                         # SAT drives only what is above this (one pole)
 
 
 def sat_loss(peak_db):
@@ -129,11 +131,13 @@ def sat_loss(peak_db):
     return 1.0 - math.sqrt(sum(v * v for v in d) / sum(v * v for v in y))
 
 
-TABLE += tuple(q23(min(0.95, 1.15 * sat_loss(6.0206 * (i / 2 - 8)))) for i in range(19))   # 140..158
+TABLE += tuple(q23(min(0.95, SAT_K * sat_loss(6.0206 * (i / 2 - 8)))) for i in range(19))   # 140..158
 SC_EASE = q23(1.0 - math.exp(-16.0 / (SC_EASE_S * FS)))
 ATK7 = len(TABLE)                            # 159: ATK's seventh position, 100 ms (past the 6 at 0..5)
 assert ATK7 == 159
 TABLE += (q23(onepole(0.1)),)
+SAT_SPLIT = q23(1.0 - math.exp(-2 * math.pi * SAT_SPLIT_HZ / FS))
+assert f"#>${SAT_SPLIT:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
 assert f"#>${SC_EASE:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read(), f"{SC_EASE:06x}"
 LC_START = q23(db32(LC_START_DBFS))
 assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
