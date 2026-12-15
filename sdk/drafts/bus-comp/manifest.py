@@ -119,7 +119,10 @@ assert len(TABLE) == LC_BASE + 7
 # for a sine of peak P into the saturator, P = 3 dB steps from -48 dB (y itself clips at 0 dBFS)
 SC_BASE = LC_BASE + 7                        # 140
 SC_EASE_S = 0.05
-SAT_K = 1.0                                  # the make-up acts on the band SAT drives, so its own loss, unscaled
+# The make-up reads the last 16-frame block's peak |h|, which sits under the waveform's true peak:
+# the table is read 3 dB up (tuned on the developer's MKII recordings: the whole mix within 0.1 dB
+# and below 120 Hz within 0.05 dB of SAT 0, SCHP and LCMP off and on; noise within 0.6 dB).
+SAT_K, SAT_UP_DB = 1.0, 3.0
 SAT_SPLIT_HZ = 150.0                         # SAT drives only what is above this (one pole)
 
 
@@ -131,7 +134,7 @@ def sat_loss(peak_db):
     return 1.0 - math.sqrt(sum(v * v for v in d) / sum(v * v for v in y))
 
 
-TABLE += tuple(q23(min(0.95, SAT_K * sat_loss(6.0206 * (i / 2 - 8)))) for i in range(19))   # 140..158
+TABLE += tuple(q23(min(0.95, SAT_K * sat_loss(6.0206 * (i / 2 - 8) + SAT_UP_DB))) for i in range(19))   # 140..158
 SC_EASE = q23(1.0 - math.exp(-16.0 / (SC_EASE_S * FS)))
 ATK7 = len(TABLE)                            # 159: ATK's seventh position, 100 ms (past the 6 at 0..5)
 assert ATK7 == 159

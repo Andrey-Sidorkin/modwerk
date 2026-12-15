@@ -26,8 +26,8 @@
 ;   L32  = log2(lev) / 32                                clb, normf, table
 ;   gr32 = max(0, L32 - thr32) * (1 - 1 / RAT)           kept at r7 $13 for a meter
 ;   G    = 2^(32 (mk32 - gr32 - 3/32))                   gain / 8, exp2 table, normf
-;   m    = 1 + u + u^2 + u^3 (~ 1 / (1 - u)), u = S d(Ly), Ly = L32 + mk32 - gr32 the level into
-;          the saturator, d(Ly) = 1 - its RMS out / in at that peak (T[SC_BASE], 3 dB steps,
+;   m    = 1 + u + u^2 + u^3 (~ 1 / (1 - u)), u = S d(Lh), Lh = the last block's peak |h| (left), the
+;          level into the saturator, d = 1 - its RMS out / in at that peak (T[SC_BASE], 3 dB steps,
 ;          interpolated); kept / 2 at $30 and eased towards over 50 ms, so the level stays
 ;   LCMP: av follows log2(el)/32 (2 s, held while el is 12 dB or more under it);
 ;   gL = 2^(32 (m - gr)): gr 3:1 from av - 3 dB, at most 3 dB, m its running level; K = 0 when
@@ -50,8 +50,8 @@
 ;   $25 R x1  $26 R x2  $27 R lo (y1)  $28 R y2
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
-;   $30 SAT's make-up / 2 (starts at 1/2: unity)  $31 L32 this block
-;   $32 L lo, $33 R lo (SAT's 150 Hz split)  $34 L h, $35 R h (scratch)
+;   $30 SAT's make-up / 2 (starts at 1/2: unity)  $31 free
+;   $32 L lo, $33 R lo (SAT's 150 Hz split)  $34 L h, $35 R h (scratch)  $36 the block's peak |h| (L)
 ; The meter: gr32 >> 7 goes out every call through the stream (the slot record's word 2).
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
@@ -245,7 +245,6 @@ proc:
         move    x:(r7+$16),b
         asl     #$12,b,b                ; c / 32
         add     b,a                     ; L32
-        move    a,x:(r7+$31)
 ; ---- gr32 = max(0, L32 - thr32) * slope ------------------------------------
         move    x:(r7+$17),x0
         sub     x0,a
@@ -324,13 +323,42 @@ proc:
         asr     #$4,a,a
         move    a,x:(r7+$12)
 ; ---- SAT's make-up, per block: m / 2 = (1 + u + u^2 + u^3) / 2, u = S d(Ly) -----
-; Ly = L32 + mk32 - gr32; v = Ly + 8/32 in [0, 18/64): d = T[SC_BASE 140 + 64 v], interpolated
-        move    x:(r7+$31),a
-        move    x:(r7+$18),x0
-        add     x0,a                    ; + mk32 - 3/32
-        move    x:(r7+$13),x0
-        sub     x0,a                    ; - gr32
-        add     #>$2c0000,a             ; + 3/32 + 8/32
+; Lh = log2(the last block's peak |h|) / 32, measured where SAT drives (whatever SCHP does to the
+; detector); v = Lh + 8/32 in [0, 18/64): d = T[SC_BASE 140 + 64 v], interpolated
+        move    x:(r7+$36),b
+        move    #>$000000,x0
+        move    x0,x:(r7+$36)           ; a new block's peak
+        move    #>$000008,x0
+        cmp     x0,b
+        tlt     x0,b                    ; floored at 2^-20
+        clb     b,a
+        normf   a1,b
+        move    a1,x:(r7+$16)           ; c
+        move    b,a
+        move    #>$400000,x0
+        sub     x0,a
+        move    a1,x1
+        asr     #$11,a,a
+        add     #>$00002a,a             ; LOG_BASE 42
+        move    a1,n5
+        move    x1,a
+        and     #>$1ffff,a
+        asl     #$6,a,a
+        move    r4,r5
+        move    a,x0
+        move    (r5)+n5
+        nop
+        move    p:(r5)+,y0
+        move    p:(r5),b
+        move    y0,a
+        sub     a,b
+        move    b,y1
+        mpy     x0,y1,a
+        add     y0,a                    ; log2(m) / 32
+        move    x:(r7+$16),b
+        asl     #$12,b,b
+        add     b,a                     ; Lh
+        add     #>$200000,a             ; + 8/32
         move    #>$000000,x0
         cmp     x0,a
         tlt     x0,a
@@ -684,6 +712,12 @@ proc:
         move    #>$02b4de,y0            ; 150 Hz (manifest.py SAT_SPLIT)
         mac     x1,y0,b                 ; lo += K (y - lo)
         move    b,x:(r7+$32)
+        move    x1,b
+        abs     b
+        move    x:(r7+$36),x0
+        cmp     x0,b
+        tlt     x0,b
+        move    b,x:(r7+$36)            ; the block's peak |h| (left), for SAT's make-up
         asl     #$2,a,a
         move    a,x0                    ; z = clip(4 h): +12 dB into the saturator
         mpy     x0,x0,b                 ; z^2
