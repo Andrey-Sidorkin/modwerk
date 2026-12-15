@@ -96,4 +96,8 @@ Personal branch `personal/andrey` only, not a Modwerk release. KPS (seven freque
 - ot_emu on twin `355cfdfa`: KPS drew the switch at 7:30 for 3 kHz, straight up for 8 kHz and 4:30 for 16 kHz, with the label under it, like CPS. On first entering the page both switches showed blank until turned (the same with the earlier package).
 - MKII, flashed base 0.8.6 `e05aee5b`: kept with the seven other modules (`card set 7, 8 modules saved, 8 live`); the set's trial logged no crash, stall, freeze or skipped track.
 - The developer (MKII, same kept set, 15 December 2026) reported: "проверил KPS на приборе, всё ок" (KPS checked on the unit, all fine).
-- Not tested: Part reload with this build. The qualification hash was rehashed for this personal build without a new `device:qualify` run.
+- The developer's hand checks on this build (MKII, flashed 0.8.6, 15 December 2026), as reported, each "ок":
+  1. CPS 150, KPS 16, LBA about 64 saved in a Part, knobs turned, Part reloaded: the values came back, and stayed after a power cycle.
+  2. Loud kick and bass at LBA 127 with OUT at maximum: no clipping heard.
+  3. PUSH PULL on FX1 and FX2 of one track: both work on their own, each DELTA hears only its own slot.
+  4. LBA in a scene: the crossfader moves it. The qualification hash was rehashed for this personal build without a new `device:qualify` run.
