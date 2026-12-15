@@ -14,7 +14,6 @@
     {"event": "ev_part_clear", "fn": "kits_ev_part_clear", "order": 50},
     {"event": "ev_modules_ready", "fn": "kits_ev_modules_ready", "order": 50},
     {"event": "module_enc", "fn": "kits_level"},
-    {"event": "module_tick", "fn": "kits_tick"},
     {"event": "module_key", "fn": "kits_key"}
   ],
   "contribute": [
