@@ -45,6 +45,7 @@
 ;   $25 R x1  $26 R x2  $27 R lo (y1)  $28 R y2
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
+; The meter: gr32 >> 7 goes out every call through the stream (the slot record's word 2).
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
 ; Every Tcc reads the compare directly above it, with only moves between.
@@ -684,4 +685,25 @@ proc:
         move    (r0)+n0
         move    #>$1,n0
 bc_end:
+; ---- the meter: gr32 out to the ColdFire through the base's stream ----------
+; (ot_dsp_effects, bc_meter.c). Word 2 of the slot's record, X:$7fb0 + 4 ((r7 >> 8) & 15), is
+; its out-block's offset in this frame's host bank (X:$207), 0 without a lane; one halfword,
+; gr32 >> 7 (bits 0-15: 0.003 dB a step, up to 96 dB).
+        move    r7,a
+        lsr     #8,a
+        and     #>$f,a
+        lsl     #2,a
+        add     #>$7fb2,a
+        move    a1,r4
+        nop
+        move    x:(r4),a
+        tst     a
+        beq     bcnolane
+        move    x:>$207,x0
+        add     x0,a
+        move    a1,r4
+        move    x:(r7+$13),a
+        asr     #7,a,a
+        move    a1,x:(r4)
+bcnolane:
         rts

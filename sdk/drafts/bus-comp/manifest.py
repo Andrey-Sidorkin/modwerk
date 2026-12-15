@@ -181,9 +181,13 @@ MODULE = Module(
         ptable=TABLE,
     ),
 
-    # The gain-reduction bar (personal build): bc_meter.c estimates it on the ColdFire from the track's
-    # post-FX audio and its knobs, and draws it in page 1's free column (runtime.json; gen_meter.py
-    # writes bc_meter.s).
+    # The gain-reduction bar (personal build): engine.asm sends its own gain reduction every frame
+    # through the base's stream (ot_dsp_effects, a base built with --stream-channel, as the beta base);
+    # bc_meter.c takes it and draws it in page 1's free column (runtime.json; gen_meter.py writes
+    # bc_meter.s). The package must require the base's programs feature (loader ABI 9), as Scat Johnson's:
+    #   python3 -B sdk/runtime/loader/abi9.py bus-comp.mwrm -o bus-comp-stream.mwrm --requires programs
+    # module:dev does not, so try that file with npm run device -- try. Measured on the MKII twin 355cfdfa,
+    # 15 Dec 2026: 3.1-4.8 dB on T8 at THRS -16, MKUP 0 and +12 alike.
     linked=(Linked("bus-comp", "modules/bus-comp/bc_meter.s", cpu="5475", dram=True),),
 
     harness=Harness(layout_char=None, is_server=False),
