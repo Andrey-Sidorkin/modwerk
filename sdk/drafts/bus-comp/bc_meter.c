@@ -274,9 +274,6 @@ static int text(uint8_t *f, int x, int y, const uint8_t *g, int n)
 void bc_draw(uint8_t *frame)
 {
     if (!armed || PAGE != arm_slot + 3 || !on_param_page(frame)) return;
-    for (int x = 100; x <= 118; ++x)
-        for (int y = 0; y <= 55; ++y)
-            put(frame, x, y, 0);
     for (int y = BAR_Y0; y <= BAR_Y1; ++y) {           /* the outline, dotted when the reading is off */
         int on = valid || !(y & 1);
         put(frame, BAR_X0, y, on); put(frame, BAR_X1, y, on);
