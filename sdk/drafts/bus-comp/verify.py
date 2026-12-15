@@ -389,6 +389,15 @@ def main():
         worst = max(worst, abs(db(rms(L1[k:])) - db(rms(L0[k:]))))
     check("SAT 127 keeps the level: RMS within 1 dB of SAT 0 (noise, MKUP 0 to +12)", worst < 1.0,
           f"worst {worst:.2f} dB")
+    # The low end passes clean (15 Dec 2026: the kick and bass lost their weight at SAT 127):
+    # a 50 Hz tone at -6 dBFS into the saturator stays far cleaner than 1 kHz at the same level.
+    x50 = np.array(q23(tone(-6, FS, 50.0)))
+    L5, _ = render(x50, x50, knobs(THRS=40, SAT=127))
+    x1k = np.array(q23(tone(-6, FS)))
+    L1k, _ = render(x1k, x1k, knobs(THRS=40, SAT=127))
+    t50, t1k = thd(L5, 50.0), thd(L1k)
+    check("SAT 127 leaves 50 Hz far cleaner than 1 kHz (THD under a quarter)", t50 < t1k / 4,
+          f"50 Hz {100 * t50:.2f} %, 1 kHz {100 * t1k:.2f} %")
 
     lcmp(render)
 
