@@ -12,7 +12,7 @@ BUS COMP is a stereo-linked bus compressor for the master track or any track's F
 |---|---|---|---|
 | 1 | THRS | −40 … 0 dBFS, default −10 | Threshold at the effect's input. At 0 hardly anything is compressed; turn it down until the loud parts are held |
 | 1 | MKUP | −5 … +15 dB, default 0 | Make-up gain after the compressor |
-| 1 | ATK | 0.1, 0.3, 1, 3, 10, 30 ms; default 10 | Attack |
+| 1 | ATK | 0.1, 0.3, 1, 3, 10, 30, 100 ms; default 10 | Attack, a 7-position switch |
 | 1 | REL | 1/32, 1/16, 1/8, 1/4, 1/2, 1BAR, AUTO; default AUTO | Release as a note at the project tempo, so the compressor lets go in time with the music. AUTO lets go quickly after short peaks and more slowly after long ones |
 | 2 | RAT | 1.5, 2, 4, 10; default 4 | Ratio above the threshold (1.5:1 to 10:1) |
 | 2 | SCHP | OFF, 60, 150, 250, 500 Hz; default OFF | Detector high-pass: the bass below it does not push the compressor, but still passes through |

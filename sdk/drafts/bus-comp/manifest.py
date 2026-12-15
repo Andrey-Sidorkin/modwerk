@@ -131,6 +131,9 @@ def sat_loss(peak_db):
 
 TABLE += tuple(q23(min(0.95, 1.15 * sat_loss(6.0206 * (i / 2 - 8)))) for i in range(19))   # 140..158
 SC_EASE = q23(1.0 - math.exp(-16.0 / (SC_EASE_S * FS)))
+ATK7 = len(TABLE)                            # 159: ATK's seventh position, 100 ms (past the 6 at 0..5)
+assert ATK7 == 159
+TABLE += (q23(onepole(0.1)),)
 assert f"#>${SC_EASE:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read(), f"{SC_EASE:06x}"
 LC_START = q23(db32(LC_START_DBFS))
 assert f"#>${LC_START:06x}" in open(__file__.replace("manifest.py", "engine.asm")).read()
@@ -164,7 +167,7 @@ MODULE = Module(
         Param(b"MKUP", 5, 21, True, W, labels=MKUP_LABELS,
               doc="make-up gain in dB after the compressor"),
         Param(),
-        Param(b"ATK", 4, 6, True, W, labels=("0.1", "0.3", "1", "3", "10", "30"),
+        Param(b"ATK", 4, 7, True, W, labels=("0.1", "0.3", "1", "3", "10", "30", "100"),
               doc="attack time in milliseconds"),
         Param(b"REL", 6, 7, True, W, labels=("1/32", "1/16", "1/8", "1/4", "1/2", "1BAR", "AUTO"),
               doc="release: a note at the project tempo, or AUTO (fast after short peaks, slower after long ones)"),

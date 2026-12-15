@@ -11,7 +11,7 @@ Gates:
   ratios       -> 12 dB over the threshold gives 12 (1 - 1/RAT) dB of gain reduction for each RAT
   THRS 0 dBFS  -> no gain reduction at 0 dBFS
   SCHP         -> a 40 Hz tone pushes the compressor at most a third as hard with SCHP 150 as with OFF
-  attack       -> ATK 0.1 ms reaches half its gain reduction sooner than 30 ms, and 30 ms within 5..60 ms
+  attack       -> ATK 0.1 ms reaches half its gain reduction sooner than 30 ms, 30 ms within 5..60 ms, 100 ms slower
   release      -> AUTO recovers faster after a short burst than after a long one; the notes
                   (1/32 .. a bar) follow the tempo word (twice as long at 60 BPM as at 120) and let
                   go within their length
@@ -310,7 +310,7 @@ def main():
     sig[: n // 4] *= 10 ** (-37 / 20)
     x = np.array(q23(sig))
     times = {}
-    for i, ms in ((0, 0.1), (5, 30.0)):
+    for i, ms in ((0, 0.1), (5, 30.0), (6, 100.0)):
         L, _ = render(x, x, knobs(ATK=i, REL=2, RAT=3))
         c, hop = gr_curve(L, x)
         after = c[(n // 4) // hop:]
@@ -319,6 +319,8 @@ def main():
         print(f"    ATK {ms} ms: half the gain reduction after {times[ms]:.1f} ms (final {final:.1f} dB)")
     check("ATK 0.1 ms is faster than 30 ms", times[0.1] < times[30.0])
     check("ATK 30 ms takes 5..60 ms to half", 5 <= times[30.0] <= 60)
+    check("ATK 100 ms (the seventh position) is slower than 30 ms, 30..200 ms to half",
+          times[30.0] < times[100.0] and 30 <= times[100.0] <= 200, f"{times[100.0]:.1f} ms")
 
     print("release (a burst at -3 dBFS, then -30 dBFS, 1 kHz):")
 
