@@ -51,7 +51,7 @@
 ;   $29 av (starts at -18 dBFS)  $2a SCHP index  $2b Ll32  $2c el attack  $2d el release
 ;   $2e av's coefficient this block  $2f m, the make-up (gr's running level)
 ;   $30 SAT's make-up / 2 (starts at 1/2: unity)  $31 free
-;   $32 L lo, $33 R lo (SAT's 150 Hz split)  $34 L h, $35 R h (scratch)  $36 the block's peak |h| (L)
+;   $32 L lo, $33 R lo (SAT's 150 Hz split)  $34 L y, $35 R y (scratch)  $36 the block's peak |h| (L)
 ; The meter: gr32 >> 7 goes out every call through the stream (the slot record's word 2).
 ;
 ; Every mpy and mac is x0,y1 / x1,y0 / y1,y0 / x0,x0 (the signed encodings).
@@ -704,13 +704,11 @@ proc:
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a
-        move    a,y1                    ; y = clip(x G)
+        move    a,x:(r7+$34)            ; y = clip(x G), kept for the end
         move    x:(r7+$32),b           ; SAT leaves the low end alone: lo = one-pole(y) at 150 Hz
         sub     b,a                     ; h = y - lo, the part SAT drives
-        move    a,x1
-        move    x1,x:(r7+$34)
-        move    #>$02b4de,y0            ; 150 Hz (manifest.py SAT_SPLIT)
-        mac     x1,y0,b                 ; lo += K (y - lo)
+        move    a,x1                    ; h, in x1 to the end
+        maci    #>$02b4de,x1,b          ; lo += K (y - lo), 150 Hz (manifest.py SAT_SPLIT)
         move    b,x:(r7+$32)
         move    x1,b
         abs     b
@@ -724,26 +722,23 @@ proc:
         move    b,y0
         mpy     y0,x0,b                 ; z^3
         move    b,y0
-        move    #>$2aaaab,x1
-        mpy     x1,y0,b                 ; z^3 / 3
+        mpyi    #>$2aaaab,y0,b          ; z^3 / 3
         move    x0,a
         sub     b,a                     ; z - z^3/3, at most 2/3
         asr     #$2,a,a                 ; back down 12 dB: unity for small signals
-        move    x:(r7+$34),x1
         sub     x1,a                    ; driven(h) - h
         asr     #$1,a,a
-        move    a,x1                    ; (driven - h) / 2
-        move    x:(r7+$11),y0
-        mpy     x1,y0,a
+        move    a,y0                    ; (driven - h) / 2
+        move    x:(r7+$11),y1
+        mpy     y1,y0,a
         asl     #$1,a,a
-        move    x:(r7+$34),x1
         add     x1,a                    ; hw = h + S (driven(h) - h)
-        move    a,x1
-        move    x:(r7+$30),y0
-        mpy     x1,y0,a
+        move    a,y0
+        move    x:(r7+$30),y1
+        mpy     y1,y0,a
         asl     #$1,a,a                 ; hw x m: SAT's make-up, on the band it drives
-        add     y1,a
-        move    x:(r7+$34),x1
+        move    x:(r7+$34),b
+        add     b,a
         sub     x1,a                    ; wet = lo + m hw (lo = y - h, untouched)
         move    x:(r0),b                ; dry
         sub     b,a
@@ -764,13 +759,11 @@ proc:
         move    x:(r7+$d),y0
         mpy     y1,y0,a
         asl     #$3,a,a
-        move    a,y1                    ; y = clip(x G)
+        move    a,x:(r7+$35)            ; y = clip(x G), kept for the end
         move    x:(r7+$33),b           ; SAT leaves the low end alone: lo = one-pole(y) at 150 Hz
         sub     b,a                     ; h = y - lo, the part SAT drives
-        move    a,x1
-        move    x1,x:(r7+$35)
-        move    #>$02b4de,y0            ; 150 Hz (manifest.py SAT_SPLIT)
-        mac     x1,y0,b                 ; lo += K (y - lo)
+        move    a,x1                    ; h, in x1 to the end
+        maci    #>$02b4de,x1,b          ; lo += K (y - lo), 150 Hz (manifest.py SAT_SPLIT)
         move    b,x:(r7+$33)
         asl     #$2,a,a
         move    a,x0                    ; z = clip(4 h): +12 dB into the saturator
@@ -778,26 +771,23 @@ proc:
         move    b,y0
         mpy     y0,x0,b                 ; z^3
         move    b,y0
-        move    #>$2aaaab,x1
-        mpy     x1,y0,b                 ; z^3 / 3
+        mpyi    #>$2aaaab,y0,b          ; z^3 / 3
         move    x0,a
         sub     b,a                     ; z - z^3/3, at most 2/3
         asr     #$2,a,a                 ; back down 12 dB: unity for small signals
-        move    x:(r7+$35),x1
         sub     x1,a                    ; driven(h) - h
         asr     #$1,a,a
-        move    a,x1                    ; (driven - h) / 2
-        move    x:(r7+$11),y0
-        mpy     x1,y0,a
+        move    a,y0                    ; (driven - h) / 2
+        move    x:(r7+$11),y1
+        mpy     y1,y0,a
         asl     #$1,a,a
-        move    x:(r7+$35),x1
         add     x1,a                    ; hw = h + S (driven(h) - h)
-        move    a,x1
-        move    x:(r7+$30),y0
-        mpy     x1,y0,a
+        move    a,y0
+        move    x:(r7+$30),y1
+        mpy     y1,y0,a
         asl     #$1,a,a                 ; hw x m: SAT's make-up, on the band it drives
-        add     y1,a
-        move    x:(r7+$35),x1
+        move    x:(r7+$35),b
+        add     b,a
         sub     x1,a                    ; wet = lo + m hw (lo = y - h, untouched)
         move    x:(r0+n0),b                ; dry
         sub     b,a
@@ -809,9 +799,8 @@ proc:
         add     b,a
         move    a,x:(r0+n0)
 
-        move    #>$2,n0
-        move    (r0)+n0
-        move    #>$1,n0
+        move    (r0)+
+        move    (r0)+                   ; the next frame (n0 stays 1)
 bc_end:
 ; ---- the meter: gr32 out to the ColdFire through the base's stream ----------
 ; (ot_dsp_effects, bc_meter.c). Word 2 of the slot's record, X:$7fb0 + 4 ((r7 >> 8) & 15), is
