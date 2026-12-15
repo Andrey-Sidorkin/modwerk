@@ -1,0 +1,8 @@
+{
+ "schema": 1,
+ "subscribe": [
+  {"event": "ev_usb_frame", "fn": "bc_frame", "order": 50},
+  {"event": "module_tick", "fn": "bc_tick"},
+  {"event": "module_draw", "fn": "bc_draw"}
+ ]
+}

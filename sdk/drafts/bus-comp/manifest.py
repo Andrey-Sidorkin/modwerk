@@ -30,7 +30,7 @@ not typed by hand.
 """
 import math
 
-from remix.schema import (Category, Proof, BusRole, DspSection, Formatter, Gate, Harness, Kind,
+from remix.schema import (Category, Proof, BusRole, DspSection, Formatter, Gate, Harness, Kind, Linked,
                           MenuEntry, Module, Param, YBase)
 
 FS = 44100.0
@@ -126,7 +126,7 @@ P, S, W = Formatter.PLAIN, Formatter.STEPPED, Formatter.WIDE_STEPPED
 MODULE = Module(
     name="bus-comp",
     key="BUS COMP",
-    kind=Kind.DSP_EFFECT,
+    kind=Kind.HYBRID,
     doc="Bus compressor: threshold, ratio, attack, release, detector high-pass, parallel mix.",
     category=Category.TRACK, author="Andrey-Sidorkin", author_url="https://github.com/Andrey-Sidorkin",
     proof=Proof.RENDER, proof_note="verify.py through dsp_asm and dsp_host; not on hardware yet",
@@ -180,6 +180,11 @@ MODULE = Module(
         gate_label=None,
         ptable=TABLE,
     ),
+
+    # The gain-reduction bar (personal build): bc_meter.c estimates it on the ColdFire from the track's
+    # post-FX audio and its knobs, and draws it in page 1's free column (runtime.json; gen_meter.py
+    # writes bc_meter.s).
+    linked=(Linked("bus-comp", "modules/bus-comp/bc_meter.s", cpu="5475", dram=True),),
 
     harness=Harness(layout_char=None, is_server=False),
 
