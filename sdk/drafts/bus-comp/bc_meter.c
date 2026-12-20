@@ -128,6 +128,9 @@ static int text(uint8_t *f, int x, int y, const uint8_t *g, int n)
 void bc_draw(uint8_t *frame)
 {
     if (!armed || PAGE != arm_slot + 3 || !on_param_page(frame)) return;
+    for (int y = BAR_Y0 + 1; y < BAR_Y1; ++y)         /* clear inside and up to the ticks: stock's */
+        for (int x = BAR_X0 + 1; x <= BAR_X1 + 3; ++x) /* dotted divider at y 28 runs through here */
+            put(frame, x, y, 0);
     for (int y = BAR_Y0; y <= BAR_Y1; ++y) {           /* the outline, dotted when there is no reading */
         int on = valid || !(y & 1);
         put(frame, BAR_X0, y, on); put(frame, BAR_X1, y, on);
