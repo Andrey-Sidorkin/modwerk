@@ -54,5 +54,5 @@ None yet.
 
 ## Develop
 
-- Hear it: `npm run module:dev -- bus-comp --cycles 236 --cycles-kind executed` builds it and tries it on your unit over USB.
+- Hear it: `npm run module:dev -- bus-comp --cycles 230 --cycles-kind executed` builds it and tries it on your unit over USB.
 - Check it: `npm run module:doctor -- --draft bus-comp`, and `python3 -B sdk/drafts/bus-comp/verify.py` (with numpy) for the offline gates: curves, LCMP, saturation, silence and the 15 + 1 frame split.

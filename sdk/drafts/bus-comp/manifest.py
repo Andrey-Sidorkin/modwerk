@@ -14,7 +14,7 @@ Signal path (engine.asm has the detail):
   per sample out = dry + MIX x (soft-saturated(x * gain) - dry); SAT 0 = no saturation
 
 Page 1 keeps slots 2 and 5 (the right-hand column) free for a gain-reduction bar once the
-base can draw one; r7 $13 holds the gain reduction for it.
+base can draw one; r7 $25 holds the gain reduction for it.
 
 LCMP splits the audio at the SCHP frequency (low = a Butterworth low-pass, high = the rest, so the
 two always sum to the input) and compresses the low band alone: 3:1 from 3 dB under its own
