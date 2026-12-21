@@ -691,7 +691,7 @@
       "id": "kits",
       "octabam": true,
       "usbOnly": true,
-      "version": "0.1.2-experimental",
+      "version": "0.1.3-experimental",
       "abi": 8,
       "features": 129,
       "sites": 15,
@@ -699,9 +699,9 @@
       "fills": 0,
       "name": "Kits",
       "module": "9ea848b6",
-      "bytes": 14894,
-      "sha256": "3e2613e23a183e597638000a5dc4accc90de4ecd49b288c722a07c4f5bad2ea6",
-      "path": "octatrack-modules/kits/0.1.2-experimental.mwrm"
+      "bytes": 15498,
+      "sha256": "eb58a148f74ddb0ec3a82ab5a12fc5c233667721145fc4381662ac13e1821e98",
+      "path": "octatrack-modules/kits/0.1.3-experimental.mwrm"
     },
     {
       "id": "tuner",
