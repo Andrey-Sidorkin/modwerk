@@ -31,22 +31,25 @@ In the Kit list:
 ## Usage
 
 - **Save shared edits first.** If two patterns share a Kit, use SAVE KIT on the pattern you edited before loading a different Kit on either pattern. Otherwise the first pattern can lose its unsaved sound.
-- **The Kit list** lists UNDO KIT (the Kit the pattern had before the last load) and the 255 Kits: `NNN name`, a `*` after a Kit no pattern plays, `NNN ---` for an empty one. It opens on the current Kit. YES on a Kit: the current pattern plays it, at once.
+- **The Kit list** lists the 255 Kits: `NNN name`, a `*` after a Kit no pattern plays, `NNN ---` for an empty one. It opens on the current Kit. YES on a Kit: the current pattern plays it, at once.
 - **SAVE KIT** saves the current Part into the Kit its slot holds, at once, as stock's Part SAVE (`KIT SAVED`). With no Kit there it works as SAVE AS NEW.
 - **SAVE AS NEW** opens the name editor on the current Kit's name (`NEW KIT` without one), as stock's SAVE AS NEW does for a project. Confirming saves the current Part into the first empty Kit, and the pattern plays it. `NO EMPTY KIT` when all 255 hold a Part.
 - **DUPLICATE KIT** copies the current Part, unsaved edits included, as a stock Part copy does, into a new Kit right after the current one, under the same name (`KIT DUPLICATED`). The Kits after it, up to the first empty one, move one row down. The pattern keeps playing its own Kit, and its edits stay unsaved there. Assign the copy to another pattern from the Kit list. `NO EMPTY KIT`, and nothing changes, when no Kit after the current one is empty.
 - **RELOAD KIT** brings the pattern's Kit back as saved (as FUNC+CUE). **RENAME KIT** renames it, and the Part while its slot holds that Kit.
-- **Moving a Kit** (CUE+LEFT/RIGHT) swaps it with its neighbour, empty or not, so the Kits of neighbouring patterns can sit together. Kit numbers change, but everything that names a Kit follows it: the patterns, the Part slots (and their battery-RAM copy), the set-aside edits, UNDO KIT and the clipboards. Every pattern keeps playing the same Kit. UNDO KIT stays at the top.
+- **UNDO KIT**, the last action, goes back to the Kit this pattern had before its last load, as that Kit was saved. Again: back to the one it undid. Each pattern has its own undo, until another project is loaded, another pattern is pasted there or the unit is switched off. With nothing to undo, or that Kit cleared, the row is not shown.
+- **Moving a Kit** (CUE+LEFT/RIGHT) swaps it with its neighbour, empty or not, so the Kits of neighbouring patterns can sit together. Kit numbers change, but everything that names a Kit follows it: the patterns, the Part slots (and their battery-RAM copy), the set-aside edits, UNDO KIT and the clipboards. Every pattern keeps playing the same Kit.
 - The status line shows the current pattern's Kit as `NNN name`, or `NNN ---` when it has none.
 - Part Save and SAVE ALL also update the Kits in the slots they save. Copying and pasting a pattern carries its Kit.
 - A project without Kits is migrated the first time Kits reads it: each of the 64 Parts becomes a Kit (bank × 4 + Part) and its patterns keep playing it. A project with Em's Octakit files (kits3a.work, kits3b.work) and no kits.work is imported from them; her files stay on the card.
 - Kits are saved in kits.work in the project folder (written beside the bank files whenever stock writes them: SAVE, SYNC TO CARD, CHANGE) and in kits.strd with SAVE PROJECT. RELOAD PROJECT brings back kits.strd. Which Kit each slot and each pattern holds also survives a power cycle.
 - Unsaved edits put aside in the pool are saved in kitsedit.work beside kits.work (406 KB) and in kitsedit.strd with SAVE PROJECT, so they come back after a project load or a power cycle, and RELOAD PROJECT brings back the saved ones. A project saved before Kits 0.1.2 has no kitsedit.strd: RELOAD PROJECT then empties the pool.
-- As with stock's Parts, a SAVE KIT, a rename or a moved Kit reaches the card with the project's next write: SYNC TO CARD or SAVE before you power off.
+- A saved, new, renamed, moved, pasted or cleared Kit, and an edit put aside in the pool, reach the card by themselves: once the sequencer is stopped, no list or message is open and no key or knob was touched for 5 seconds, Kits writes only what changed since kits.work was last written, with no message and no SYNC TO CARD. Loading a Kit or changing pattern writes nothing.
+- These changes go to kitslog1.work and kitslog2.work in turn, beside kits.work. The next SAVE or SYNC TO CARD writes kits.work whole and the logs no longer count. Copy a project with all of its files.
+- Before those 5 seconds, or while playing, the change is not on the card yet: a power-off then loses the last changes, but every pattern keeps the Kit it had, also after a move or DUPLICATE KIT. SYNC TO CARD or SAVE writes at once.
 
 ### What changes in a stock flow
 
-- PART (MKI: FUNC+MIDI) opens the Kit list instead of stock's Part window. FUNC+PART (MKI: FUNC+BANK in the Kit list, as stock's FUNC+BANK in its Part window opens the same window) opens the base's Part Edit window with KITS in PART's place: SAVE KIT, SAVE AS NEW, DUPLICATE KIT, RELOAD KIT and RENAME KIT. Stock's RENAME, RELOAD, SAVE and SAVE ALL act on the slot a Kit plays from, so they are left out while Kits is on. With another module's row there too, the window has two columns, KITS first under where PART was; with Kits' row alone it is drawn as stock's popup.
+- PART (MKI: FUNC+MIDI) opens the Kit list instead of stock's Part window. FUNC+PART (MKI: FUNC+BANK in the Kit list, as stock's FUNC+BANK in its Part window opens the same window) opens the base's Part Edit window with KITS in PART's place: SAVE KIT, SAVE AS NEW, DUPLICATE KIT, RELOAD KIT, RENAME KIT and, when there is a load to undo, UNDO KIT. Stock's RENAME, RELOAD, SAVE and SAVE ALL act on the slot a Kit plays from, so they are left out while Kits is on. With another module's row there too, the window has two columns, KITS first under where PART was; with Kits' row alone it is drawn as stock's popup.
 - FUNC+CUE reloads the pattern's Kit from the library even when stock would see no change.
 - CUE+LEFT and CUE+RIGHT move Kits in the Kit list; everywhere else they are stock's.
 - A pattern's Part byte is rewritten when its Kit is put into another slot. Removing Kits leaves each pattern playing the slot Kits last gave it.
@@ -103,6 +106,6 @@ PART opens the Kit list with the project's Kits. YES on one makes the current pa
 
 ![FUNC + PART opens the Part Edit window with Kits' actions](media/ot-part-edit-kits.png)
 
-FUNC + PART opens the Part Edit window with Kits' actions in PART's place (this capture is 0.1.2's, with three of today's five rows).
+FUNC + PART opens the Part Edit window with Kits' actions in PART's place (this capture is 0.1.2's, with three of today's rows).
 
 Captured on an MKII (media/capture.json). No audio: Kits changes what the Parts hold, not how they sound.

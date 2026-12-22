@@ -1,6 +1,44 @@
 # Kits testing
 
-## Kits 0.1.3-experimental (personal build), 15 and 20 December 2026
+## Kits 0.1.3-experimental: Kits' own small card write, emulator only, 22 December 2026
+
+**What changed.** The automatic SYNC TO CARD of 0.1.2 is gone. After 300 quiet UI ticks with a changed Kit or pool entry,
+`kits_tick` posts a card job of Kits' own (stock's job type 15, detoured at 0x40085a18; any other record goes on to
+stock). It writes the tables and only the records changed since kits.work to kitslog1/2.work in turn, with CRCs and the
+number and CRC of the kits.work they add to. The battery-RAM copy names Kits as the card's files number them, and its sum
+holds the order's number. DUPLICATE KIT refuses a cleared Kit. SAVE TO NEW writes the library to the new folder.
+
+**Build.** Package SHA-256 `7fb442909a202e0b294323388d9a330f0a38e60ae5116aa5725ee67e946678e6`, ot_emu, MKI panel, base
+0.8.6 RAM twin, a project with 64 Kits, Kits restored from the card's saved set at boot.
+
+**How.** A power-off is a new emulator started from the card and the battery RAM (CS1) as they were at that moment. The
+base's stall counters in CS1 were cleared between boots: the emulator's DSP stalls at each boot, and the base stops
+restoring modules after repeated stalls. Each case read the whole library from memory before and after, and compared the
+Kit (name and record CRC) of all 256 patterns and 64 Part slots.
+
+| Case | Result |
+| --- | --- |
+| DUPLICATE KIT on 013 of 64, then 9 s quiet | Pass. 52 records, a 330 KB log; kits.work not rewritten |
+| Move a Kit, power off before the write | Pass. The old order, every pattern and slot on its Kit |
+| Move, write, power off | Pass. The new order, library and references identical |
+| Power off between the log and the battery-RAM copy | Pass. The log's own tables are used |
+| Newest log damaged, or cut short | Pass. The older log is used, every pattern and slot on its Kit |
+| Move, SYNC TO CARD, power off with old logs on the card (`fc253c6c`, the build before the SAVE TO NEW fix) | Pass. The old logs are ignored |
+| SAVE KIT, RENAME KIT, clear in the list, power off | Pass |
+| DUPLICATE KIT on a cleared Kit | Pass. NO KIT ON PATTERN, the library byte for byte unchanged |
+| SAVE, move, write, RELOAD PROJECT, power off | Pass. The saved library, before and after the power-off |
+| SAVE TO NEW with no other change, power off | Pass. The library is in the new folder (stock's FILE NOT FOUND there is the test card's missing samples: the same without Kits) |
+
+**UNDO KIT in Part Edit**, package SHA-256 prefix `1e26e91b`, the same setup: the list starts at Kit 001 with no UNDO
+KIT row; Part Edit shows five rows before a load and UNDO KIT as the sixth after one; UNDO KIT brought back the pattern's
+Kit, also after a move had changed the numbers, and was offered again as a redo; a pattern with no load showed five rows,
+and going back showed six. On this build the move cases with a power-off (before, after and inside the write) passed
+again; the other rows of the table ran on `7fb44290`.
+
+**Not tested:** UNDO KIT after RELOAD PROJECT or a pattern paste; any unit, so also the time a write takes there; a write while a Kit is being changed; a full card;
+set-aside edits in a log; the startup notices with this build; NO EMPTY KIT.
+
+## Kits 0.1.3-experimental, earlier builds, 15 and 20 December 2026
 
 **What changed.** One Kit list (PART; MKI FUNC+MIDI) with no title flash; FUNC+BANK in it opens the Part Edit window on
 the MKI; SAVE KIT saves at once, SAVE AS NEW, DUPLICATE KIT and CUE+LEFT/RIGHT moves are new; the automatic SYNC TO CARD
@@ -16,8 +54,8 @@ RELOADED; RENAME KIT opens the editor; FUNC+BANK in the name editor cancels; CUE
 and the pattern's status following; LEFT without CUE changes nothing. Reference remapping was read from the screens,
 not from memory peeks.
 
-**Not tested:** any unit; the startup notices with this build (installed before the plan's first press); a moved or
-duplicated Kit after SAVE PROJECT, RELOAD PROJECT and a power cycle; NO EMPTY KIT.
+These builds had no write of their own: found by reading, a move or duplicate followed by a power-off would have applied
+the battery RAM's new Kit numbers to the card's old library. The build above replaces them.
 
 ## Kits 0.1.2-experimental, PART at startup, 19 December 2026
 
