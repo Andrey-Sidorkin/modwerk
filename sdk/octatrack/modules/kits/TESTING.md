@@ -44,7 +44,7 @@ again, and so did every other row of the table.
 | Five patterns with five edited Kits, power off | Pass. The Kit set aside came back with its edit when its pattern was picked |
 | Card with 40 KB free: move, wait, power off | Every pattern and slot keeps its Kit, the move is lost. This build said nothing about it: see KITS NOT SAVED below |
 | FUNC+MIDI while Kits starts | Pass. KITS LOADING, then the list opens |
-| MKII panel, base 0.8.10 RAM twin, with Arr Rows, Bus Comp, Defrost, Mute Modes, Play Modes, Push Pull, Sidechain Comp, Smart Reload and Songbook | Pass. List, Part Edit, load, UNDO KIT, move; nothing written while playing, written after the stop; the library identical after a power-off |
+| MKII panel, base 0.8.11 with the FX page fix of repeat98/modwerk#3125 (`188dfd82`) in RAM, with Arr Rows, Bus Comp, Defrost, Mute Modes, Play Modes, Push Pull, Sidechain Comp, Smart Reload and Songbook | Pass. List, Part Edit, load, UNDO KIT, move; nothing written while playing, written after the stop; the library identical after a power-off |
 
 **KITS NOT SAVED**, package SHA-256 prefix `8fef8e47`, the same setup, the card filled to 40 KB free:
 
@@ -58,7 +58,50 @@ again, and so did every other row of the table.
 Every case of the two tables above ran again on this build and passed. By code only: the window waits while the sequencer
 plays, and an error at the close of a file counts as a failed write (it was ignored before).
 
-**Not tested:** card errors other than a full card; any unit, so also the time a write takes there; a change to a Kit inside a running write (the emulator's
+**Songbook 0.2.5 beside Kits** (both post the card task's job 15), the same package, the ten-module set on the MKII panel,
+base `188dfd82`: an arrangement edited, a Kit moved, then another book opened while Kits' write was due, once at once and once as
+the 5 s ran out. Pass. The edited arrangement, Songbook's book and the Kits log were each written; after a power-off the
+book opened as left, and the arrangement files and the whole library were the same.
+
+**Cost**, package `8fef8e47`, executed ColdFire instructions in the emulator (not chip cycles; `evidence/performance.json`,
+`npm run perf:audit -- check`):
+
+| Event | Instructions |
+|---|---|
+| A Kit loaded with YES | 57,878 |
+| The changes log, about 32 KB, five seconds after a move (card task) | 1,265,646 |
+| SAVE PROJECT with a changed library: both files whole, inside stock's SAVING PROJECT window (card task) | 52,326,278, over the 26,600,000 key-press budget |
+| UI tick at rest | 7 |
+| 20 cycles of PLAY, two loads and a move, STOP | no hang, no card error, all 64 Kits there |
+
+This package has 15,211 bytes of code, 408 of data and 40,532 of bss. Cost and card time on the unit: not measured.
+
+**Test procedure**, `npm run test:procedure -- kits --no-unit`, package `8fef8e47`, 22 December 2026:
+
+| Step | Result |
+|---|---|
+| 1. Software checks, 2. compatibility, 3. build, 4. DSP cost model | Passed |
+| 5. Emulator rehearsal, development twin `d324c269` of this branch's base | Stopped in the scripted pass: `Part 2 did not become active`. A timed trial leaves Kits waiting and stock Part switching off (README), and the pass switches stock Parts. The trial rolled back, no fault logged |
+| 6 to 10 on a unit | Not run: step 7 is the same scripted pass, and a timed trial does not run Kits' own code |
+| 11 and 12 | By hand, below and in the emulator tables above |
+
+**On a unit, by hand** (reported by the developer, 22 December 2026): MKII, base 0.8.10 (`6627789e`), package SHA-256
+prefix `8fef8e47`, kept with Arr Rows, Bus Comp, Defrost, Mute Modes, Play Modes, Push Pull, Sidechain Comp, Smart Reload
+and Songbook, a copy of a project.
+
+| Step | Reported |
+| --- | --- |
+| PART opens the list on the current Kit, YES loads | Works |
+| FUNC+PART: five actions, no UNDO KIT before a load | Works |
+| UNDO KIT after a load, not on another pattern | Works |
+| Songbook 0.2.5 beside Kits: a Kit moved, another book opened and an arrangement chosen at once, about 10 s, power off | Works: the Kit order, the book and the arrangements came back |
+| Five Kits on five patterns of one bank, an unsaved edit on each (the fifth sets one aside), stopped about 10 s, power off | Works: all five edits came back |
+| CUE+LEFT/RIGHT moves a Kit, the patterns sound as before | Works |
+| A move, about 10 s stopped, power off and on | The new order is kept |
+| A move, power off before 5 s | The move is lost, the rest seemed in place |
+| Playing across patterns with different Kits, and the write after a stop | No clicks, gaps or wrong sound noticed |
+
+**Not tested:** an MKI unit; card errors other than a full card; the time a write takes on a unit, measured; a change to a Kit inside a running write (the emulator's
 card finishes a write in under 1 ms, so no key lands in it); sound.
 
 ## Kits 0.1.3-experimental, earlier builds, 15 and 20 December 2026
